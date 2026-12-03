@@ -1,0 +1,116 @@
+import { useEffect, useState } from 'react';
+import { signedUrls, supabase } from '../lib/supabase';
+import { byId, useProject } from '../lib/data';
+import { fmtShort, today } from '../lib/dates';
+import { compressPhoto } from '../lib/photo';
+import { uuid } from '../lib/offline';
+import { DeskPage } from '../components/Shell';
+
+const STATUS = { open: ['未處理', 'red'], fixing: ['改善中', 'amber'], done: ['已改善', 'green'] };
+
+export default function Issues() {
+  const { pid, cfg } = useProject();
+  const B = byId(cfg.buildings);
+  const [list, setList] = useState(null);
+  const [photos, setPhotos] = useState({});
+  const [filter, setFilter] = useState('active');
+  const [fb, setFb] = useState('');
+  const [err, setErr] = useState('');
+
+  const load = async () => {
+    const { data, error } = await supabase.from('entries').select('*').eq('project_id', pid).eq('kind', 'issue').order('log_date', { ascending: false });
+    if (error) { setErr(error.message); return; }
+    setList(data || []);
+    const ids = (data || []).map((d) => d.id);
+    if (!ids.length) return;
+    const { data: ph } = await supabase.from('photos').select('*').in('entry_id', ids);
+    const urls = await signedUrls((ph || []).map((p) => p.path));
+    const map = {};
+    (ph || []).forEach((p) => { (map[p.entry_id] = map[p.entry_id] || []).push({ ...p, url: urls[p.path] }); });
+    setPhotos(map);
+  };
+  useEffect(() => { load(); }, [pid]);
+
+  const setStatus = async (i, s) => {
+    const patch = { issue_status: s, resolved_at: s === 'done' ? new Date().toISOString() : null };
+    const { error } = await supabase.from('entries').update(patch).eq('id', i.id);
+    if (error) setErr(error.message); else setList(list.map((x) => (x.id === i.id ? { ...x, ...patch } : x)));
+  };
+  const setTrade = async (i, tid) => {
+    await supabase.from('entries').update({ trade_id: tid || null }).eq('id', i.id);
+    setList(list.map((x) => (x.id === i.id ? { ...x, trade_id: tid || null } : x)));
+  };
+  const addAfter = async (i, file) => {
+    if (!file) return;
+    try {
+      const blob = await compressPhoto(file, `${B[i.building_id]?.name || ''} ${i.floor} 改善後`);
+      const id = uuid(); const d = today(); const path = `${pid}/${d}/${id}.jpg`;
+      const up = await supabase.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg' });
+      if (up.error) throw up.error;
+      const ins = await supabase.from('photos').insert({ id, project_id: pid, entry_id: i.id, path, log_date: d, is_after: true, in_report: false });
+      if (ins.error) throw ins.error;
+      if (i.issue_status !== 'done') await setStatus(i, 'done');
+      load();
+    } catch (e) { setErr(e.message); }
+  };
+
+  const shown = (list || []).filter((i) => (filter === 'all' || (filter === 'active' ? i.issue_status !== 'done' : i.issue_status === filter)) && (!fb || i.building_id === fb));
+  const count = (s) => (list || []).filter((i) => i.issue_status === s).length;
+
+  return (
+    <DeskPage sub="缺失追蹤" title="缺失追蹤" actions={<>
+      <select aria-label="篩選棟別" className="select sm" style={{ width: 120 }} value={fb} onChange={(e) => setFb(e.target.value)}><option value="">全部棟別</option>{cfg.buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
+    </>}>
+      {err && <div className="error">{err}</div>}
+      <div className="kpis">
+        <div className="kpi red"><div className="small k">未處理</div><div className="v">{count('open')}</div></div>
+        <div className="kpi"><div className="small muted">改善中</div><div className="v">{count('fixing')}</div></div>
+        <div className="kpi"><div className="small muted">已改善</div><div className="v">{count('done')}</div></div>
+      </div>
+      <div className="seg" style={{ maxWidth: 520 }}>
+        {[['active', '待處理'], ['open', '未處理'], ['fixing', '改善中'], ['done', '已改善'], ['all', '全部']].map(([k, l]) => (
+          <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l}</button>
+        ))}
+      </div>
+      {list === null ? <div className="spinner">讀取中…</div> : (
+        <div className="card table-wrap">
+          <table className="t" style={{ minWidth: 820 }}>
+            <thead><tr><th>發現日</th><th>位置</th><th>內容</th><th>指派</th><th>改善前／後</th><th>狀態</th></tr></thead>
+            <tbody>
+              {shown.map((i) => {
+                const ph = photos[i.id] || [];
+                const before = ph.filter((p) => !p.is_after); const after = ph.filter((p) => p.is_after);
+                return (
+                  <tr key={i.id}>
+                    <td className="muted">{fmtShort(i.log_date)}</td>
+                    <td><b>{B[i.building_id]?.name} {i.floor}</b></td>
+                    <td>{i.content}</td>
+                    <td><select className="select sm" style={{ width: 110 }} value={i.trade_id || ''} onChange={(e) => setTrade(i, e.target.value)}><option value="">未指派</option>{cfg.trades.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></td>
+                    <td>
+                      <div className="row">
+                        {before.slice(0, 2).map((p) => <a key={p.id} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="改善前" style={{ width: 48, height: 36, objectFit: 'cover', borderRadius: 4 }} /></a>)}
+                        <span className="muted">→</span>
+                        {after.slice(0, 2).map((p) => <a key={p.id} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="改善後" style={{ width: 48, height: 36, objectFit: 'cover', borderRadius: 4, outline: '2px solid var(--green)' }} /></a>)}
+                        <label className="btn sm dashed" style={{ position: 'relative' }}>改善後照片
+                          <input type="file" accept="image/*" capture="environment" style={{ position: 'absolute', inset: 0, opacity: 0 }} onChange={(e) => addAfter(i, e.target.files?.[0])} />
+                        </label>
+                      </div>
+                    </td>
+                    <td>
+                      <select className="select sm" style={{ width: 100 }} value={i.issue_status || 'open'} onChange={(e) => setStatus(i, e.target.value)}>
+                        {Object.entries(STATUS).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}
+                      </select>
+                      {i.resolved_at && <div className="tiny muted">{fmtShort(i.resolved_at.slice(0, 10))} 完成</div>}
+                    </td>
+                  </tr>
+                );
+              })}
+              {!shown.length && <tr><td colSpan={6} className="empty">沒有符合的缺失</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="tiny muted">上傳「改善後照片」會自動把狀態改成已改善。</div>
+    </DeskPage>
+  );
+}

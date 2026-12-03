@@ -1,0 +1,246 @@
+-- ============================================================
+-- 施工日誌 Site Log ─ Supabase 資料表（第一版）
+-- 使用方式：Supabase 後台 → SQL Editor → 貼上全部 → Run
+-- ============================================================
+
+create extension if not exists "pgcrypto";
+
+-- ---------- 案場與成員 ----------
+create table if not exists projects (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  start_date date,
+  end_date date,
+  created_by uuid references auth.users(id) default auth.uid(),
+  created_at timestamptz default now()
+);
+
+create table if not exists project_members (
+  project_id uuid references projects(id) on delete cascade,
+  user_id uuid references auth.users(id) on delete cascade,
+  role text not null default 'editor' check (role in ('owner','editor','viewer')),
+  primary key (project_id, user_id)
+);
+
+-- 是否為案場成員（給 RLS 用）
+create or replace function is_member(p uuid) returns boolean
+language sql security definer stable set search_path = public as $$
+  select exists (select 1 from project_members where project_id = p and user_id = auth.uid());
+$$;
+
+create or replace function can_edit(p uuid) returns boolean
+language sql security definer stable set search_path = public as $$
+  select exists (select 1 from project_members where project_id = p and user_id = auth.uid() and role in ('owner','editor'));
+$$;
+
+-- 建立案場時，建立者自動成為 owner
+create or replace function add_owner() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into project_members(project_id, user_id, role) values (new.id, auth.uid(), 'owner');
+  return new;
+end $$;
+drop trigger if exists trg_add_owner on projects;
+create trigger trg_add_owner after insert on projects for each row execute function add_owner();
+
+-- 用 Email 邀請已註冊的人加入案場
+create or replace function add_member(p uuid, member_email text, member_role text default 'editor') returns text
+language plpgsql security definer set search_path = public as $$
+declare uid uuid;
+begin
+  if not exists (select 1 from project_members where project_id = p and user_id = auth.uid() and role = 'owner') then
+    return '只有案場建立者可以邀請成員';
+  end if;
+  select id into uid from auth.users where lower(email) = lower(member_email);
+  if uid is null then return '找不到這個 Email，請對方先註冊'; end if;
+  insert into project_members(project_id, user_id, role) values (p, uid, member_role)
+  on conflict (project_id, user_id) do update set role = excluded.role;
+  return 'ok';
+end $$;
+
+-- 列出成員 Email（給設定頁用）
+create or replace function list_members(p uuid) returns table(user_id uuid, email text, role text)
+language sql security definer stable set search_path = public as $$
+  select m.user_id, u.email::text, m.role from project_members m join auth.users u on u.id = m.user_id
+  where m.project_id = p and is_member(p);
+$$;
+
+-- ---------- 案場設定 ----------
+create table if not exists buildings (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null references projects(id) on delete cascade,
+  name text not null,
+  basement int not null default 0,      -- 地下幾層（3 = B3～B1）
+  floors int not null default 1,        -- 地上幾層（15 = 1F～15F）
+  roof text not null default 'RF',      -- 屋突層，用逗號分隔，例如 R1,RF
+  sort int default 0
+);
+
+create table if not exists trades (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null references projects(id) on delete cascade,
+  name text not null,
+  sort int default 0
+);
+
+create table if not exists materials (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null references projects(id) on delete cascade,
+  name text not null,
+  unit text not null default '個',
+  safety_stock numeric
+);
+
+create table if not exists vendors (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null references projects(id) on delete cascade,
+  name text not null
+);
+
+-- 施工階段與每層要做的工作
+create table if not exists stages (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null references projects(id) on delete cascade,
+  name text not null,
+  is_current boolean default false,
+  sort int default 0
+);
+
+create table if not exists stage_tasks (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null references projects(id) on delete cascade,
+  stage_id uuid not null references stages(id) on delete cascade,
+  name text not null,
+  floors text,          -- 哪幾層要做，例如 "1F~15F" 或 "RF"；空白 = 全部樓層
+  sort int default 0
+);
+
+create table if not exists progress (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null references projects(id) on delete cascade,
+  building_id uuid not null references buildings(id) on delete cascade,
+  floor text not null,
+  task_id uuid not null references stage_tasks(id) on delete cascade,
+  status text not null default 'todo' check (status in ('todo','doing','done')),
+  updated_at timestamptz default now(),
+  unique (building_id, floor, task_id)
+);
+
+-- ---------- 每日記錄 ----------
+create table if not exists daily_logs (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null references projects(id) on delete cascade,
+  log_date date not null,
+  weather_am text,
+  weather_pm text,
+  notes text,
+  headcount jsonb,              -- 確認後的人數 {"水電":12,"泥作":5}
+  safety jsonb,                 -- 勞安勾選
+  locked boolean default false,
+  updated_at timestamptz default now(),
+  unique (project_id, log_date)
+);
+
+-- 巡場記錄（出工＋缺失）。id 由手機產生，離線時也能先存
+create table if not exists entries (
+  id uuid primary key,
+  project_id uuid not null references projects(id) on delete cascade,
+  log_date date not null,
+  kind text not null default 'work' check (kind in ('work','issue')),
+  building_id uuid references buildings(id) on delete set null,
+  floor text,
+  trade_id uuid references trades(id) on delete set null,
+  headcount int,
+  content text,
+  moved_period text,            -- 轉往其他位置：時段（下午）
+  moved_building_id uuid references buildings(id) on delete set null,
+  moved_floor text,
+  issue_status text check (issue_status in ('open','fixing','done')),
+  resolved_at timestamptz,
+  created_by uuid default auth.uid(),
+  created_at timestamptz default now()
+);
+
+create table if not exists material_ins (
+  id uuid primary key,
+  project_id uuid not null references projects(id) on delete cascade,
+  log_date date not null,
+  material_id uuid references materials(id) on delete set null,
+  qty numeric not null,
+  vendor_id uuid references vendors(id) on delete set null,
+  location text,
+  created_by uuid default auth.uid(),
+  created_at timestamptz default now()
+);
+
+-- 盤點：某天現場還剩多少
+create table if not exists stock_counts (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null references projects(id) on delete cascade,
+  material_id uuid not null references materials(id) on delete cascade,
+  count_date date not null,
+  qty numeric not null,
+  unique (material_id, count_date)
+);
+
+create table if not exists photos (
+  id uuid primary key,
+  project_id uuid not null references projects(id) on delete cascade,
+  entry_id uuid references entries(id) on delete cascade,
+  material_in_id uuid references material_ins(id) on delete cascade,
+  is_after boolean default false,   -- 缺失改善後照片
+  path text not null,
+  log_date date not null,
+  in_report boolean default true,
+  created_at timestamptz default now()
+);
+
+create index if not exists idx_entries_date on entries(project_id, log_date);
+create index if not exists idx_photos_date on photos(project_id, log_date);
+create index if not exists idx_matin_date on material_ins(project_id, log_date);
+
+-- ---------- 權限（RLS）：只有案場成員看得到、編輯者才能改 ----------
+do $$
+declare t text;
+begin
+  foreach t in array array['buildings','trades','materials','vendors','stages','stage_tasks','progress',
+                           'daily_logs','entries','material_ins','stock_counts','photos']
+  loop
+    execute format('alter table %I enable row level security', t);
+    execute format('drop policy if exists "%s_read" on %I', t, t);
+    execute format('drop policy if exists "%s_write" on %I', t, t);
+    execute format('create policy "%s_read" on %I for select using (is_member(project_id))', t, t);
+    execute format('create policy "%s_write" on %I for all using (can_edit(project_id)) with check (can_edit(project_id))', t, t);
+  end loop;
+end $$;
+
+alter table projects enable row level security;
+drop policy if exists projects_read on projects;
+drop policy if exists projects_insert on projects;
+drop policy if exists projects_update on projects;
+create policy projects_read on projects for select using (is_member(id) or created_by = auth.uid());
+create policy projects_insert on projects for insert with check (auth.uid() is not null);
+create policy projects_update on projects for update using (can_edit(id));
+
+alter table project_members enable row level security;
+drop policy if exists members_read on project_members;
+create policy members_read on project_members for select using (is_member(project_id));
+
+-- ---------- 照片儲存空間 ----------
+insert into storage.buckets (id, name, public) values ('photos', 'photos', false)
+on conflict (id) do nothing;
+
+drop policy if exists photos_obj_read on storage.objects;
+drop policy if exists photos_obj_write on storage.objects;
+drop policy if exists photos_obj_delete on storage.objects;
+create policy photos_obj_read on storage.objects for select
+  using (bucket_id = 'photos' and is_member(((storage.foldername(name))[1])::uuid));
+create policy photos_obj_write on storage.objects for insert
+  with check (bucket_id = 'photos' and can_edit(((storage.foldername(name))[1])::uuid));
+create policy photos_obj_delete on storage.objects for delete
+  using (bucket_id = 'photos' and can_edit(((storage.foldername(name))[1])::uuid));
+
+-- ---------- 函式權限：沒登入的人不能呼叫 ----------
+revoke execute on function public.is_member(uuid), public.can_edit(uuid), public.add_owner(), public.add_member(uuid, text, text), public.list_members(uuid) from public, anon;
+revoke execute on function public.add_owner() from authenticated;
+grant execute on function public.is_member(uuid), public.can_edit(uuid), public.add_member(uuid, text, text), public.list_members(uuid) to authenticated;
