@@ -95,7 +95,7 @@ export default function Daily() {
           <div className="kpis">
             <div className="kpi"><div className="small muted k">今日出工</div><div className="v">{sumObj(calc)} <span className="small">人</span></div></div>
             <div className="kpi"><div className="small muted k">作業位置</div><div className="v">{usedLocations} <span className="small">處</span></div></div>
-            <div className="kpi"><div className="small muted k">材料進場</div><div className="v">{day.ins.length} <span className="small">筆</span></div></div>
+            <div className="kpi"><div className="small muted k">材料記錄</div><div className="v">{day.ins.length + day.uses.length} <span className="small">筆</span></div></div>
             <div className="kpi red"><div className="small k">未改善缺失</div><div className="v">{openIssues} <span className="small">項</span></div></div>
             <div className="kpi"><div className="small muted k">整體進度</div><div className="v">{prog ? prog.total : '—'}<span className="small">%</span></div></div>
           </div>
@@ -176,9 +176,10 @@ export default function Daily() {
               </div>
 
               <div className="card pad stack" style={{ gap: 8 }}>
-                <div className="title" style={{ fontSize: 16 }}>今日材料進場</div>
-                {!day.ins.length && <div className="small muted">沒有</div>}
-                {day.ins.map((m) => <div key={m.id} className="row between"><span>{M[m.material_id]?.name}</span><b>{fmtQty(m.qty, M[m.material_id], m.per_unit)}</b></div>)}
+                <div className="title" style={{ fontSize: 16 }}>今日材料</div>
+                {!day.ins.length && !day.uses.length && <div className="small muted">沒有</div>}
+                {day.ins.map((m) => <div key={m.id} className="row between"><span><span className="tag green">進場</span> {M[m.material_id]?.name}</span><b>{fmtQty(m.qty, M[m.material_id], m.per_unit, m.spec)}</b></div>)}
+                {day.uses.map((m) => <div key={m.id} className="row between"><span><span className="tag amber">使用</span> {M[m.material_id]?.name}</span><b>{fmtQty(m.qty, M[m.material_id])}</b></div>)}
               </div>
 
               <div className="card pad stack" style={{ gap: 8 }}>

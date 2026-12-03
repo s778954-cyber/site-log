@@ -16,16 +16,17 @@ export function headcountByTrade(entries, trades) {
 export function sumObj(o) { return Object.values(o || {}).reduce((a, b) => a + (Number(b) || 0), 0); }
 
 export async function loadDay(pid, date) {
-  const [e, l, m, p] = await Promise.all([
+  const [e, l, m, p, u] = await Promise.all([
     supabase.from('entries').select('*').eq('project_id', pid).eq('log_date', date).order('created_at'),
     supabase.from('daily_logs').select('*').eq('project_id', pid).eq('log_date', date).maybeSingle(),
     supabase.from('material_ins').select('*').eq('project_id', pid).eq('log_date', date).order('created_at'),
-    supabase.from('photos').select('*').eq('project_id', pid).eq('log_date', date).order('created_at')
+    supabase.from('photos').select('*').eq('project_id', pid).eq('log_date', date).order('created_at'),
+    supabase.from('material_uses').select('*').eq('project_id', pid).eq('log_date', date).order('created_at')
   ]);
   const photos = p.data || [];
   const urls = await signedUrls(photos.map((x) => x.path));
   return {
-    entries: e.data || [], log: l.data || null, ins: m.data || [],
+    entries: e.data || [], log: l.data || null, ins: m.data || [], uses: u.data || [],
     photos: photos.map((x) => ({ ...x, url: urls[x.path] })),
     error: e.error?.message || l.error?.message || ''
   };

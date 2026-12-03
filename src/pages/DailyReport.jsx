@@ -67,16 +67,19 @@ export default function DailyReport() {
             </tbody></table>
         </section>
 
-        {d.ins.length > 0 && (
+        {(d.ins.length > 0 || d.uses.length > 0) && (
           <section>
-            <h3>三、材料進場</h3>
-            <table className="t"><thead><tr><th>材料</th><th>數量</th><th>廠商</th><th>卸貨位置</th></tr></thead>
-              <tbody>{d.ins.map((m) => <tr key={m.id}><td>{M[m.material_id]?.name}</td><td>{fmtQty(m.qty, M[m.material_id], m.per_unit)}</td><td>{V[m.vendor_id]?.name || '—'}</td><td>{m.location || '—'}</td></tr>)}</tbody></table>
+            <h3>三、材料</h3>
+            <table className="t"><thead><tr><th style={{ width: 60 }}></th><th>材料</th><th>數量</th><th>廠商／使用位置</th><th>備註</th></tr></thead>
+              <tbody>
+                {d.ins.map((m) => <tr key={m.id}><td>進場</td><td>{M[m.material_id]?.name}</td><td>{fmtQty(m.qty, M[m.material_id], m.per_unit, m.spec)}</td><td>{V[m.vendor_id]?.name || '—'}</td><td>{m.location || ''}</td></tr>)}
+                {d.uses.map((m) => <tr key={m.id}><td>使用</td><td>{M[m.material_id]?.name}</td><td>{fmtQty(m.qty, M[m.material_id])}</td><td>{m.building_id ? `${B[m.building_id]?.name || ''} ${m.floor || ''}` : '—'}</td><td>{m.note || ''}</td></tr>)}
+              </tbody></table>
           </section>
         )}
 
         <section>
-          <h3>{d.ins.length ? '四' : '三'}、缺失與待辦</h3>
+          <h3>{d.ins.length || d.uses.length ? '四' : '三'}、缺失與待辦</h3>
           <table className="t"><thead><tr><th style={{ width: 110 }}>位置</th><th>內容</th><th style={{ width: 80 }}>指派</th><th style={{ width: 70 }}>狀態</th></tr></thead>
             <tbody>
               {issues.map((e) => <tr key={e.id}><td>{loc(e)}</td><td>{e.content}</td><td>{T[e.trade_id]?.name || '—'}</td><td style={{ color: e.issue_status === 'done' ? '#166534' : 'var(--red)', fontWeight: 500 }}>{e.issue_status === 'done' ? '已改善' : e.issue_status === 'fixing' ? '改善中' : '未處理'}</td></tr>)}
@@ -86,7 +89,7 @@ export default function DailyReport() {
 
         {(safety.length > 0 || d.log?.notes) && (
           <section>
-            <h3>{d.ins.length ? '五' : '四'}、勞安與重要事項</h3>
+            <h3>{d.ins.length || d.uses.length ? '五' : '四'}、勞安與重要事項</h3>
             {safety.length > 0 && <div>勞安：{safety.map((s) => `☑ ${s}`).join('　')}</div>}
             {d.log?.notes && <div style={{ whiteSpace: 'pre-wrap', marginTop: 6 }}>{d.log.notes}</div>}
           </section>

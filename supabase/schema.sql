@@ -328,3 +328,28 @@ end $$;
 
 revoke execute on function public.create_invite(uuid, text), public.invite_info(text), public.join_project(text) from public, anon;
 grant execute on function public.create_invite(uuid, text), public.invite_info(text), public.join_project(text) to authenticated;
+
+-- ---------- 第三版：材料類型（一般／整箱裝／混凝土）與使用記錄 ----------
+alter table public.materials add column if not exists kind text not null default 'simple' check (kind in ('simple','pack','concrete'));
+alter table public.materials add column if not exists specs text;        -- 混凝土常用磅數
+alter table public.material_ins add column if not exists spec text;      -- 這車的磅數
+
+create table if not exists public.material_uses (
+  id uuid primary key,
+  project_id uuid not null references public.projects(id) on delete cascade,
+  log_date date not null,
+  material_id uuid references public.materials(id) on delete cascade,
+  qty numeric not null,
+  building_id uuid references public.buildings(id) on delete set null,
+  floor text,
+  note text,
+  created_by uuid default auth.uid(),
+  created_at timestamptz default now()
+);
+create index if not exists idx_matuse_date on public.material_uses(project_id, log_date);
+alter table public.material_uses enable row level security;
+drop policy if exists material_uses_read on public.material_uses;
+drop policy if exists material_uses_write on public.material_uses;
+create policy material_uses_read on public.material_uses for select using (is_member(project_id));
+create policy material_uses_write on public.material_uses for all using (can_edit(project_id)) with check (can_edit(project_id));
+grant select, insert, update, delete on table public.material_uses to authenticated;

@@ -50,7 +50,7 @@ export function MobileShell({ title, sub, left, right, action, children, tabs = 
           {tabs && (
             <nav className="m-tabs">
               <NavLink to={`/p/${pid}/patrol`} className={({ isActive }) => (isActive ? 'on' : '')}><IconHome />巡場記錄</NavLink>
-              <NavLink to={`/p/${pid}/material-in`} className={({ isActive }) => (isActive ? 'on' : '')}><IconBox />材料進場</NavLink>
+              <NavLink to={`/p/${pid}/material-in`} className={({ isActive }) => (isActive ? 'on' : '')}><IconBox />材料</NavLink>
             </nav>
           )}
         </div>

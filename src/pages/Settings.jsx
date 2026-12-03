@@ -7,6 +7,7 @@ import { buildingFloors, ROOF_OPTIONS, roofLabel, scopeLabel } from '../lib/floo
 import { useDragSort } from '../lib/dragSort';
 import { unitHint } from '../lib/units';
 import { DeskPage } from '../components/Shell';
+import MaterialForm from '../components/MaterialForm';
 
 async function upd(table, id, patch) { const { error } = await supabase.from(table).update(patch).eq('id', id); if (error) alert(error.message); }
 async function del(table, id, name) {
@@ -72,43 +73,28 @@ function SimpleList({ title, table, items, canEdit }) {
   );
 }
 
-// ---------- 材料：單位、小單位換算、安全庫存 ----------
+// ---------- 材料：點一下就能修改 ----------
 function MaterialList({ items, canEdit }) {
   const { pid, reload } = useProject();
-  const [editing, setEditing] = useState(false);
-  const set = (it, k, v) => upd('materials', it.id, { [k]: v }).then(reload);
-  const num = (v) => (v === '' ? null : Number(v));
+  const [open, setOpen] = useState(null); // null／'new'／材料 id
+  const done = () => { setOpen(null); reload(); };
   return (
     <section className="card">
-      <Head title={`材料（${items.length}）`} editing={editing} setEditing={setEditing} canEdit={canEdit} />
-      {!editing ? (
-        <div className="pad row wrap" style={{ gap: 8 }}>
+      <div className="sec-head"><div><div className="title">材料（{items.length}）</div>{canEdit && <div className="small muted" style={{ marginTop: 4 }}>點材料可以修改</div>}</div></div>
+      <div className="pad stack">
+        <div className="row wrap" style={{ gap: 8 }}>
           {items.map((m) => (
-            <span key={m.id} style={chipStyle}>{m.name}<span className="tiny muted">／{m.unit}{unitHint(m) && `，${unitHint(m)}`}</span></span>
+            <button key={m.id} type="button" disabled={!canEdit} onClick={() => setOpen(open === m.id ? null : m.id)}
+              style={{ ...chipStyle, border: open === m.id ? '2px solid var(--navy)' : 'none', cursor: canEdit ? 'pointer' : 'default' }}>
+              {m.name}<span className="tiny muted">{unitHint(m)}</span>
+            </button>
           ))}
           {!items.length && <span className="muted">還沒有項目</span>}
         </div>
-      ) : (
-        <div className="table-wrap"><table className="t" style={{ minWidth: 620 }}>
-          <thead><tr><th>名稱</th><th>單位</th><th>小單位</th><th>1 單位約幾個</th><th>安全庫存</th><th /></tr></thead>
-          <tbody>
-            {items.map((m) => (
-              <tr key={m.id}>
-                <td><input aria-label="名稱" className="input sm" style={{ width: 110 }} defaultValue={m.name} onBlur={(e) => e.target.value && e.target.value !== m.name && set(m, 'name', e.target.value)} /></td>
-                <td><input aria-label="單位" className="input sm" style={{ width: 60 }} defaultValue={m.unit} onBlur={(e) => e.target.value && e.target.value !== m.unit && set(m, 'unit', e.target.value)} /></td>
-                <td><input aria-label="小單位" className="input sm" style={{ width: 60 }} placeholder="例：片" defaultValue={m.sub_unit || ''} onBlur={(e) => e.target.value !== (m.sub_unit || '') && set(m, 'sub_unit', e.target.value || null)} /></td>
-                <td><input aria-label="每單位數量" className="input sm" style={{ width: 80 }} inputMode="decimal" placeholder="例：40" defaultValue={m.per_unit ?? ''} onBlur={(e) => String(m.per_unit ?? '') !== e.target.value && set(m, 'per_unit', num(e.target.value))} /></td>
-                <td><input aria-label="安全庫存" className="input sm" style={{ width: 80 }} inputMode="decimal" defaultValue={m.safety_stock ?? ''} onBlur={(e) => String(m.safety_stock ?? '') !== e.target.value && set(m, 'safety_stock', num(e.target.value))} /></td>
-                <td><button className="btn sm danger" onClick={async () => (await del('materials', m.id, m.name)) && reload()}>刪除</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table></div>
-      )}
-      {editing && <div className="tiny muted" style={{ padding: '8px 16px' }}>像二丁掛、磁磚這種「1 箱有幾片」的材料，填小單位「片」和大約片數；每批進場可以再改實際片數。水泥這類不用填。</div>}
-      {canEdit && <AddRow label="新增材料" onAdd={async (name) => {
-        const { error } = await supabase.from('materials').insert({ project_id: pid, name, unit: '個' }); if (error) alert(error.message); setEditing(true); reload();
-      }} />}
+        {open && open !== 'new' && <MaterialForm key={open} pid={pid} mat={items.find((m) => m.id === open)} onDone={done} onCancel={() => setOpen(null)} />}
+        {open === 'new' && <MaterialForm pid={pid} onDone={done} onCancel={() => setOpen(null)} />}
+        {canEdit && open !== 'new' && <button className="btn dashed" onClick={() => setOpen('new')}>＋ 新增材料</button>}
+      </div>
     </section>
   );
 }
@@ -377,9 +363,9 @@ export default function Settings() {
       <Stages canEdit={canEdit} />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 20, alignItems: 'start' }}>
         <SimpleList title="工種" table="trades" items={sortBy(cfg.trades)} canEdit={canEdit} />
-        <MaterialList items={cfg.materials} canEdit={canEdit} />
         <SimpleList title="廠商" table="vendors" items={sortBy(cfg.vendors)} canEdit={canEdit} />
       </div>
+      <MaterialList items={cfg.materials} canEdit={canEdit} />
       <Members isOwner={cfg.role === 'owner'} />
     </DeskPage>
   );

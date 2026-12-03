@@ -4,11 +4,11 @@ import { signedUrls, supabase } from '../lib/supabase';
 import { byId, useProject } from '../lib/data';
 import { addDays, fmtShort, today, weekRange } from '../lib/dates';
 import { downloadWord, headcountByTrade, progressStats, sumObj } from '../lib/report';
-import { fmtQty } from '../lib/units';
+import { fmtQty, stockAt } from '../lib/units';
 
 async function loadWeek(pid, start, end) {
   const prevStart = addDays(start, -7); const prevEnd = addDays(start, -1);
-  const [e, pe, l, pl, ins, sc, iss, pr, ph] = await Promise.all([
+  const [e, pe, l, pl, ins, sc, iss, pr, ph, us] = await Promise.all([
     supabase.from('entries').select('*').eq('project_id', pid).gte('log_date', start).lte('log_date', end),
     supabase.from('entries').select('log_date,kind,trade_id,headcount').eq('project_id', pid).gte('log_date', prevStart).lte('log_date', prevEnd),
     supabase.from('daily_logs').select('*').eq('project_id', pid).gte('log_date', start).lte('log_date', end),
@@ -17,12 +17,13 @@ async function loadWeek(pid, start, end) {
     supabase.from('stock_counts').select('*').eq('project_id', pid).lte('count_date', end).order('count_date'),
     supabase.from('entries').select('*').eq('project_id', pid).eq('kind', 'issue'),
     supabase.from('progress').select('*').eq('project_id', pid),
-    supabase.from('photos').select('*').eq('project_id', pid).eq('in_report', true).not('entry_id', 'is', null).gte('log_date', start).lte('log_date', end).order('created_at', { ascending: false }).limit(8)
+    supabase.from('photos').select('*').eq('project_id', pid).eq('in_report', true).not('entry_id', 'is', null).gte('log_date', start).lte('log_date', end).order('created_at', { ascending: false }).limit(8),
+    supabase.from('material_uses').select('*').eq('project_id', pid).lte('log_date', end)
   ]);
   const urls = await signedUrls((ph.data || []).map((p) => p.path));
   return {
     entries: e.data || [], prevEntries: pe.data || [], logs: l.data || [], prevLogs: pl.data || [],
-    ins: ins.data || [], counts: sc.data || [], issues: iss.data || [], progress: pr.data || [],
+    ins: ins.data || [], uses: us.data || [], counts: sc.data || [], issues: iss.data || [], progress: pr.data || [],
     photos: (ph.data || []).map((p) => ({ ...p, url: urls[p.path] }))
   };
 }
@@ -42,11 +43,6 @@ function tradeDays(entries, logs, trades) {
   return { total, days };
 }
 
-function stockAt(materialId, date, counts, ins) {
-  const c = counts.filter((x) => x.material_id === materialId && x.count_date <= date).pop();
-  if (!c) return null;
-  return Number(c.qty) + ins.filter((i) => i.material_id === materialId && i.log_date > c.count_date && i.log_date <= date).reduce((s, i) => s + Number(i.qty), 0);
-}
 
 export default function WeeklyReport() {
   const { pid, cfg } = useProject();
@@ -79,14 +75,17 @@ export default function WeeklyReport() {
   const prog = progressStats(cfg, w.progress);
   const stageName = cfg.stages.find((s) => s.id === prog.stageId)?.name || '';
 
+  const inWeek = (x) => x.log_date >= start && x.log_date <= end;
   const mats = cfg.materials.map((m) => {
-    const inW = w.ins.filter((i) => i.material_id === m.id && i.log_date >= start && i.log_date <= end).reduce((s, i) => s + Number(i.qty), 0);
-    const sEnd = stockAt(m.id, end, w.counts, w.ins);
-    const sStart = stockAt(m.id, addDays(start, -1), w.counts, w.ins);
-    const used = sEnd !== null && sStart !== null ? sStart + inW - sEnd : null;
-    const low = sEnd !== null && m.safety_stock !== null && m.safety_stock !== undefined && sEnd < Number(m.safety_stock);
-    return { ...m, inW, sEnd, used, low };
-  }).filter((m) => m.inW || m.sEnd !== null);
+    const inList = w.ins.filter((i) => i.material_id === m.id && inWeek(i));
+    const inW = inList.reduce((s, i) => s + Number(i.qty), 0);
+    const usedW = m.kind === 'concrete' ? inW : w.uses.filter((u) => u.material_id === m.id && inWeek(u)).reduce((s, u) => s + Number(u.qty), 0);
+    const sEnd = stockAt(m, end, w.counts, w.ins, w.uses);
+    const low = sEnd !== null && m.safety_stock != null && sEnd < Number(m.safety_stock);
+    const specs = {};
+    if (m.kind === 'concrete') inList.forEach((i) => { const k = i.spec || '未填'; specs[k] = (specs[k] || 0) + Number(i.qty); });
+    return { ...m, inW, used: usedW, sEnd, low, specs };
+  }).filter((m) => m.inW || m.used || m.sEnd !== null);
   const lowMats = mats.filter((m) => m.low);
 
   const workByB = {};
@@ -155,13 +154,13 @@ export default function WeeklyReport() {
 
         <section>
           <h3>三、物料（進場／使用／庫存）</h3>
-          {!mats.length ? <div className="muted">本週沒有物料資料。到「物料」頁輸入盤點數量，就能算出使用量和庫存。</div> : (
-            <table className="t"><thead><tr><th>材料</th><th>本週進場</th><th>本週使用</th><th>目前庫存</th><th>人均用量</th></tr></thead>
+          {!mats.length ? <div className="muted">本週沒有物料記錄。</div> : (
+            <table className="t"><thead><tr><th>材料</th><th>本週進場</th><th>本週使用</th><th>目前庫存</th><th>備註</th></tr></thead>
               <tbody>{mats.map((m) => {
                 return (
-                  <tr key={m.id}><td>{m.name}</td><td>{fmtQty(m.inW, m)}</td><td>{m.used !== null ? fmtQty(m.used, m) : '—'}</td>
+                  <tr key={m.id}><td>{m.name}</td><td>{fmtQty(m.inW, m)}</td><td>{m.used ? fmtQty(m.used, m) : '—'}</td>
                     <td><b style={m.low ? { color: 'var(--red)' } : null}>{m.sEnd !== null ? fmtQty(m.sEnd, m) : '—'}</b></td>
-                    <td>{m.used !== null && manDays ? `${(m.used / manDays).toFixed(1)} ${m.unit}／人日` : '—'}</td></tr>
+                    <td>{m.kind === 'concrete' ? Object.entries(m.specs).map(([k, v]) => `${k}磅 ${v}米`).join('、') : m.used && manDays ? `${(m.used / manDays).toFixed(1)} ${m.unit}／人日` : '—'}</td></tr>
                 );
               })}</tbody></table>
           )}
