@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useProject } from '../lib/data';
+import { toEmail } from '../lib/auth';
 import { DeskPage } from '../components/Shell';
 
 async function upd(table, id, patch) { const { error } = await supabase.from(table).update(patch).eq('id', id); if (error) alert(error.message); }
@@ -208,7 +209,9 @@ function Members({ isOwner }) {
   const load = () => supabase.rpc('list_members', { p: pid }).then(({ data }) => setList(data || []));
   useEffect(() => { load(); }, [pid]);
   const invite = async () => {
-    const { data, error } = await supabase.rpc('add_member', { p: pid, member_email: email, member_role: role });
+    const target = toEmail(email);
+    if (!target) { setMsg('請輸入正確的帳號'); return; }
+    const { data, error } = await supabase.rpc('add_member', { p: pid, member_email: target, member_role: role });
     setMsg(error ? error.message : data === 'ok' ? `已加入 ${email}` : data); if (data === 'ok') { setEmail(''); load(); }
   };
   const R = { owner: '建立者', editor: '可記錄', viewer: '只能看' };
@@ -219,12 +222,12 @@ function Members({ isOwner }) {
       {isOwner && (
         <div className="stack pad" style={{ gap: 8 }}>
           <div className="row wrap">
-            <input className="input sm grow" type="email" placeholder="對方註冊用的 Email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input className="input sm grow" placeholder="對方的帳號" value={email} onChange={(e) => setEmail(e.target.value)} />
             <select className="select sm" style={{ width: 110 }} value={role} onChange={(e) => setRole(e.target.value)}><option value="editor">可記錄</option><option value="viewer">只能看</option></select>
             <button className="btn sm primary" onClick={invite}>邀請</button>
           </div>
           {msg && <div className="small muted">{msg}</div>}
-          <div className="tiny muted">對方要先用這個網址註冊帳號，才能被邀請。</div>
+          <div className="tiny muted">對方要先用這個網址建立帳號，才能被邀請。</div>
         </div>
       )}
     </section>

@@ -95,7 +95,13 @@ export function DesktopShell({ children }) {
   const { pid, cfg } = useProject();
   const nav = useNavigate();
   const [projects, setProjects] = useState([]);
-  useEffect(() => { supabase.from('projects').select('id,name').order('created_at').then(({ data }) => setProjects(data || [])); }, []);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [me, setMe] = useState('');
+  useEffect(() => {
+    supabase.from('projects').select('id,name').order('created_at').then(({ data }) => setProjects(data || []));
+    supabase.rpc('is_app_admin').then(({ data }) => setIsAdmin(!!data));
+    supabase.auth.getUser().then(({ data }) => setMe(data.user?.user_metadata?.username || data.user?.email || ''));
+  }, []);
   const items = [
     ['daily', '每日日誌'], ['issues', '缺失追蹤'], ['materials', '物料'], ['progress', '進度表'], ['weekly', '週報'], ['settings', '案場設定']
   ];
@@ -111,7 +117,9 @@ export function DesktopShell({ children }) {
         {items.map(([k, label]) => (
           <NavLink key={k} to={`/p/${pid}/${k}`} className={({ isActive }) => (isActive ? 'on' : '')}>{label}</NavLink>
         ))}
+        {isAdmin && <NavLink to={`/p/${pid}/admin`} className={({ isActive }) => (isActive ? 'on' : '')}>帳號管理</NavLink>}
         <div className="spacer" />
+        <div style={{ fontSize: 13, color: '#94A3B8', padding: '0 10px 6px' }}>{me}</div>
         <a href="#" onClick={(e) => { e.preventDefault(); supabase.auth.signOut(); }} style={{ fontSize: 13, color: '#94A3B8' }}>登出</a>
       </nav>
       <main className="d-main">{children}</main>

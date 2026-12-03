@@ -52,7 +52,7 @@ begin
     return '只有案場建立者可以邀請成員';
   end if;
   select id into uid from auth.users where lower(email) = lower(member_email);
-  if uid is null then return '找不到這個 Email，請對方先註冊'; end if;
+  if uid is null then return '找不到這個帳號，請對方先註冊'; end if;
   insert into project_members(project_id, user_id, role) values (p, uid, member_role)
   on conflict (project_id, user_id) do update set role = excluded.role;
   return 'ok';
@@ -244,3 +244,34 @@ create policy photos_obj_delete on storage.objects for delete
 revoke execute on function public.is_member(uuid), public.can_edit(uuid), public.add_owner(), public.add_member(uuid, text, text), public.list_members(uuid) from public, anon;
 revoke execute on function public.add_owner() from authenticated;
 grant execute on function public.is_member(uuid), public.can_edit(uuid), public.add_member(uuid, text, text), public.list_members(uuid) to authenticated;
+
+-- ---------- 資料表權限：登入的人才能讀寫（實際能看到哪些資料由上面的 RLS 決定）----------
+grant select, insert, update, delete on table
+  public.projects, public.project_members, public.buildings, public.trades, public.materials, public.vendors,
+  public.stages, public.stage_tasks, public.progress, public.daily_logs, public.entries, public.material_ins,
+  public.stock_counts, public.photos
+to authenticated;
+
+-- ---------- 帳號密碼登入（不需要 Email）與系統管理者 ----------
+-- 註冊和重設密碼由 Edge Function「site-auth」處理（supabase/functions/site-auth）
+create table if not exists public.app_admins (user_id uuid primary key references auth.users(id) on delete cascade);
+alter table public.app_admins enable row level security;
+revoke all on table public.app_admins from anon, authenticated;
+-- 把自己設成系統管理者：insert into public.app_admins(user_id) values ('你的 user id');
+
+create or replace function public.is_app_admin() returns boolean
+language sql security definer stable set search_path = public as $$
+  select exists (select 1 from app_admins where user_id = auth.uid());
+$$;
+revoke execute on function public.is_app_admin() from public, anon;
+grant execute on function public.is_app_admin() to authenticated;
+
+drop function if exists public.list_members(uuid);
+create function public.list_members(p uuid) returns table(user_id uuid, email text, role text)
+language sql security definer stable set search_path = public as $$
+  select m.user_id, coalesce(u.raw_user_meta_data->>'username', u.email)::text, m.role
+  from project_members m join auth.users u on u.id = m.user_id
+  where m.project_id = p and is_member(p);
+$$;
+revoke execute on function public.list_members(uuid) from public, anon;
+grant execute on function public.list_members(uuid) to authenticated;

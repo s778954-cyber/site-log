@@ -16,6 +16,7 @@ import Issues from './pages/Issues';
 import Materials from './pages/Materials';
 import Progress from './pages/Progress';
 import Settings from './pages/Settings';
+import Admin from './pages/Admin';
 
 function ProjectLayout() {
   const { pid } = useParams();
@@ -76,6 +77,7 @@ export default function App() {
             <Route path="materials" element={<Materials />} />
             <Route path="progress" element={<Progress />} />
             <Route path="settings" element={<Settings />} />
+            <Route path="admin" element={<Admin />} />
           </Route>
           <Route path="*" element={<Projects autoOpen />} />
         </Routes>

@@ -56,7 +56,7 @@ export default function Projects({ autoOpen = false }) {
             <div className="grow title" style={{ fontSize: 16 }}>{p.name}</div><span className="muted">›</span>
           </button>
         ))}
-        {list && !list.length && <div className="muted small">還沒有案場。新增一個，或請案場建立者用你的 Email 邀請你。</div>}
+        {list && !list.length && <div className="muted small">還沒有案場。新增一個，或請案場建立者用你的帳號邀請你。</div>}
         <form className="card pad stack" onSubmit={create}>
           <div className="bold">新增案場</div>
           <input className="input" placeholder="案場名稱" value={name} onChange={(e) => setName(e.target.value)} />

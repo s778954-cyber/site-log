@@ -14,7 +14,8 @@
 3. 左側 **Project Settings → API**，記下兩個值：
    - Project URL
    - anon public key
-4. （建議）**Authentication → Sign In / Providers → Email**：測試期間可以先關掉「Confirm email」，註冊後不用收信就能登入。
+4. 部署 Edge Function `supabase/functions/site-auth`（帳號密碼註冊用，不需要 Email），部署時關閉「Verify JWT」。
+5. 建好自己的帳號後，在 SQL Editor 執行 `insert into public.app_admins(user_id) values ('你的 user id');`，就會在電腦版選單看到「帳號管理」，可以幫任何人重設密碼。
 
 ## 二、在電腦上跑起來（Codespaces 也可以）
 
@@ -24,7 +25,7 @@ cp .env.example .env      # 打開 .env，填入上面兩個值
 npm run dev
 ```
 
-打開畫面上顯示的網址 → 註冊帳號 → 新增案場 → 到「案場設定」建立棟別。
+打開畫面上顯示的網址 → 建立帳號（帳號＋密碼）→ 新增案場 → 到「案場設定」建立棟別。
 
 手機測試：同一個 Wi-Fi 下用 `npm run dev -- --host`，手機打開顯示的 Network 網址。
 （拍照、加入主畫面等功能要 https，正式部署後才完整。）
@@ -61,7 +62,9 @@ npm run dev
 - **可記錄**：新增、修改記錄和設定
 - **只能看**：只能看報表
 
-邀請方式：對方先註冊 → 建立者在「案場設定 → 成員」輸入對方 Email。
+邀請方式：對方先建立帳號 → 建立者在「案場設定 → 成員」輸入對方帳號。
+
+忘記密碼：由系統管理者在「帳號管理」重設。
 
 ## 免費方案注意事項
 
