@@ -5,8 +5,8 @@ import { DEFAULT_SPECS, KINDS } from '../lib/units';
 const UNIT_SUGGEST = ['包', '桶', '支', '噸', '個', '卷', '片', 'm²'];
 
 // 新增／修改材料：先選「怎麼算數量」，再用一句話填單位
-export default function MaterialForm({ pid, mat, onDone, onCancel }) {
-  const [name, setName] = useState(mat?.name || '');
+export default function MaterialForm({ pid, mat, initialName = '', onDone, onCancel }) {
+  const [name, setName] = useState(mat?.name || initialName);
   const [kind, setKind] = useState(mat?.kind || 'simple');
   const [unit, setUnit] = useState(mat?.kind === 'pack' ? mat.unit : mat?.unit || '包');
   const [packUnit, setPackUnit] = useState(mat?.kind === 'pack' ? mat.unit : '箱');
@@ -30,10 +30,10 @@ export default function MaterialForm({ pid, mat, onDone, onCancel }) {
       safety_stock: kind === 'concrete' || safety === '' ? null : Number(safety)
     };
     setBusy(true); setErr('');
-    const q = mat ? supabase.from('materials').update(row).eq('id', mat.id) : supabase.from('materials').insert({ ...row, project_id: pid });
-    const { error } = await q;
+    const q = mat ? supabase.from('materials').update(row).eq('id', mat.id).select().single() : supabase.from('materials').insert({ ...row, project_id: pid }).select().single();
+    const { data, error } = await q;
     setBusy(false);
-    if (error) setErr(error.message); else onDone();
+    if (error) setErr(error.message); else onDone(data?.id);
   };
 
   const remove = async () => {

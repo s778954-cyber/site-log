@@ -48,7 +48,7 @@ function SimpleList({ title, table, items, canEdit }) {
   const [editing, setEditing] = useState(false);
   const drag = useDragSort(items, table, reload);
   return (
-    <section className="card">
+    <section className="card" style={{ display: 'flex', flexDirection: 'column' }}>
       <Head title={`${title}（${items.length}）`} editing={editing} setEditing={setEditing} canEdit={canEdit} />
       {!editing ? (
         <div className="pad row wrap" style={{ gap: 8 }}>
@@ -66,6 +66,7 @@ function SimpleList({ title, table, items, canEdit }) {
         </tbody></table>
       )}
       {canEdit && !editing && items.length > 1 && <div className="tiny muted" style={{ padding: '0 16px 4px' }}>拖移可以調整順序（手機下拉選單也會照這個順序）</div>}
+      <div style={{ flex: 1 }} />
       {canEdit && <AddRow label={`新增${title}`} onAdd={async (name) => {
         const { error } = await supabase.from(table).insert({ project_id: pid, name, sort: items.length }); if (error) alert(error.message); reload();
       }} />}
@@ -361,7 +362,7 @@ export default function Settings() {
       </section>
       <Buildings canEdit={canEdit} />
       <Stages canEdit={canEdit} />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 20, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 20, alignItems: 'stretch' }}>
         <SimpleList title="工種" table="trades" items={sortBy(cfg.trades)} canEdit={canEdit} />
         <SimpleList title="廠商" table="vendors" items={sortBy(cfg.vendors)} canEdit={canEdit} />
       </div>

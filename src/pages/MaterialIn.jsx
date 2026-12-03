@@ -5,7 +5,9 @@ import { buildingFloors } from '../lib/floors';
 import { fmtShort, fmtTime, today } from '../lib/dates';
 import { compressPhoto } from '../lib/photo';
 import { onPendingChange, pendingRows, saveOffline, uuid } from '../lib/offline';
-import { fmtQty, specList, stockAt } from '../lib/units';
+import { fmtQty, specList, stockAt, unitHint } from '../lib/units';
+import SearchPicker from '../components/SearchPicker';
+import MaterialForm from '../components/MaterialForm';
 import { MobileShell, PendingBanner } from '../components/Shell';
 import SelectWithAdd from '../components/SelectWithAdd';
 import { usePosition } from './Patrol';
@@ -32,6 +34,7 @@ export default function MaterialIn() {
   const [stock, setStock] = useState(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [creating, setCreating] = useState(null);
   const m = M[mat];
 
   useEffect(() => {
@@ -89,20 +92,20 @@ export default function MaterialIn() {
   };
 
   const unitLabel = !m ? '' : m.kind === 'concrete' ? '米' : m.kind === 'pack' && inPieces ? m.sub_unit : m.unit;
-  const usable = cfg.materials.filter((x) => x.kind !== 'concrete');
 
   return (
     <MobileShell title="材料" sub={`${fmtShort(date)} ・ ${cfg.project.name}`}>
       <PendingBanner />
       <div className="seg">
         <button className={tab === 'in' ? 'on' : ''} onClick={() => { setTab('in'); setMsg(''); }}>進場</button>
-        <button className={tab === 'use' ? 'on' : ''} onClick={() => { setTab('use'); setMsg(''); if (m?.kind === 'concrete') setMat(''); }}>使用</button>
+        <button className={tab === 'use' ? 'on' : ''} onClick={() => { setTab('use'); setMsg(''); }}>使用</button>
       </div>
 
       <div className="card pad stack">
-        {tab === 'in'
-          ? <SelectWithAdd label="材料" value={mat} onChange={pick} options={cfg.materials} table="materials" projectId={pid} onAdded={reload} withUnit />
-          : <label className="label">用了什麼材料<select className="select" value={mat} onChange={(e) => pick(e.target.value)}><option value="" disabled>請選擇</option>{usable.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
+        <SearchPicker label={tab === 'in' ? '材料' : '用了什麼材料'} items={cfg.materials.map((x) => ({ id: x.id, name: x.name, hint: unitHint(x) }))} value={mat} onChange={pick} recentKey={`recent-mat:${pid}`}
+          onCreate={navigator.onLine ? (name) => setCreating({ name }) : null} />
+        {creating && <MaterialForm pid={pid} initialName={creating.name} onCancel={() => setCreating(null)} onDone={async (id) => { setCreating(null); await reload(); if (id) setMat(id); }} />}
+        {tab === 'use' && m?.kind === 'concrete' && <div className="banner">混凝土進場就澆置，請切到「進場」登記，系統會自動算成使用量。</div>}
         {stock !== null && <div className="small muted">目前庫存約 <b style={{ color: 'var(--ink)' }}>{fmtQty(stock, m)}</b></div>}
 
         {m?.kind === 'concrete' && (
@@ -153,7 +156,7 @@ export default function MaterialIn() {
         )}
       </div>
       {msg && <div className={msg === '已儲存' ? 'banner' : 'error'}>{msg}</div>}
-      <button className="btn primary big" disabled={busy} onClick={save}>{tab === 'in' ? '儲存進場記錄' : '儲存使用記錄'}</button>
+      <button className="btn primary big" disabled={busy || (tab === 'use' && m?.kind === 'concrete')} onClick={save}>{tab === 'in' ? '儲存進場記錄' : '儲存使用記錄'}</button>
 
       <div className="row between" style={{ padding: '4px 4px 0' }}>
         <div className="bold">今日材料記錄</div><div className="small muted">{rows.length} 筆</div>
