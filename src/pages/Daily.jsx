@@ -5,6 +5,7 @@ import { byId, useProject } from '../lib/data';
 import { addDays, fmtDate, fmtTime, today } from '../lib/dates';
 import { headcountByTrade, loadDay, progressStats, saveLog, sumObj } from '../lib/report';
 import { DeskPage, PendingBanner } from '../components/Shell';
+import { fmtQty } from '../lib/units';
 
 const WEATHER = ['晴', '多雲', '陰', '雨', '大雨', '颱風'];
 const SAFETY = ['勤前教育（危害告知）', '新進人員已加保', '個人防護具檢查'];
@@ -177,7 +178,7 @@ export default function Daily() {
               <div className="card pad stack" style={{ gap: 8 }}>
                 <div className="title" style={{ fontSize: 16 }}>今日材料進場</div>
                 {!day.ins.length && <div className="small muted">沒有</div>}
-                {day.ins.map((m) => <div key={m.id} className="row between"><span>{M[m.material_id]?.name}</span><b>{m.qty} {M[m.material_id]?.unit}</b></div>)}
+                {day.ins.map((m) => <div key={m.id} className="row between"><span>{M[m.material_id]?.name}</span><b>{fmtQty(m.qty, M[m.material_id], m.per_unit)}</b></div>)}
               </div>
 
               <div className="card pad stack" style={{ gap: 8 }}>

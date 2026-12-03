@@ -1,5 +1,5 @@
 import { signedUrls, supabase } from './supabase';
-import { buildingFloors, scopeFloors } from './floors';
+import { buildingFloors, taskFloorsFor } from './floors';
 import { byId } from './data';
 
 // 依工種加總人數（「轉往其他位置」不重複計算）
@@ -51,7 +51,7 @@ export function progressStats(cfg, rows, stageId) {
     const floors = buildingFloors(b);
     let bt = 0; let bg = 0;
     tasks.forEach((t) => {
-      const scope = scopeFloors(t.floors, floors);
+      const scope = taskFloorsFor(t, b);
       floors.forEach((f) => {
         if (!scope.has(f)) return;
         const s = status[`${b.id}|${f}|${t.id}`];

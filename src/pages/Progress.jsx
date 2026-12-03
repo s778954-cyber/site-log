@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useProject } from '../lib/data';
-import { buildingFloors, scopeFloors } from '../lib/floors';
+import { buildingFloors, taskFloorsFor } from '../lib/floors';
 import { progressStats } from '../lib/report';
 import { DeskPage } from '../components/Shell';
 
@@ -71,7 +71,7 @@ export default function Progress() {
             {floors.map((f) => {
               let tot = 0; let got = 0;
               const cells = tasks.map((t) => {
-                const applies = scopeFloors(t.floors, buildingFloors(b)).has(f);
+                const applies = taskFloorsFor(t, b).has(f);
                 const s = stats.status[`${b.id}|${f}|${t.id}`] || 'todo';
                 if (applies) { tot += 1; got += s === 'done' ? 1 : s === 'doing' ? 0.5 : 0; }
                 return applies

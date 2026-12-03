@@ -17,6 +17,7 @@ import Materials from './pages/Materials';
 import Progress from './pages/Progress';
 import Settings from './pages/Settings';
 import Admin from './pages/Admin';
+import Join from './pages/Join';
 
 function ProjectLayout() {
   const { pid } = useParams();
@@ -37,6 +38,17 @@ function Home() {
 
 export default function App() {
   const [session, setSession] = useState(undefined);
+
+  useEffect(() => {
+    const m = window.location.hash.match(/^#\/join\/([\w-]+)/);
+    if (m) localStorage.setItem('pending-join', m[1]);
+  }, []);
+
+  useEffect(() => {
+    if (!session) return;
+    const t = localStorage.getItem('pending-join');
+    if (t && !window.location.hash.startsWith('#/join/')) window.location.hash = `#/join/${t}`;
+  }, [session]);
 
   useEffect(() => {
     if (!configured) return;
@@ -62,6 +74,7 @@ export default function App() {
       ) : (
         <Routes>
           <Route path="/projects" element={<Projects />} />
+          <Route path="/join/:token" element={<Join />} />
           <Route path="/p/:pid" element={<ProjectLayout />}>
             <Route index element={<Home />} />
             <Route path="patrol" element={<Patrol />} />

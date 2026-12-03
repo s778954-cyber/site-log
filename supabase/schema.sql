@@ -275,3 +275,56 @@ language sql security definer stable set search_path = public as $$
 $$;
 revoke execute on function public.list_members(uuid) from public, anon;
 grant execute on function public.list_members(uuid) to authenticated;
+
+-- ---------- 第二版：每棟樓層範圍、材料換算、排序、邀請連結 ----------
+alter table public.stage_tasks add column if not exists scope jsonb;      -- 每棟要做哪幾層
+alter table public.materials add column if not exists sub_unit text;      -- 小單位（片）
+alter table public.materials add column if not exists per_unit numeric;   -- 1 箱約幾片
+alter table public.materials add column if not exists sort int default 0;
+alter table public.vendors add column if not exists sort int default 0;
+alter table public.material_ins add column if not exists per_unit numeric; -- 這批實際每箱幾片
+
+create table if not exists public.project_invites (
+  token text primary key,
+  project_id uuid not null references public.projects(id) on delete cascade,
+  role text not null default 'editor' check (role in ('editor','viewer')),
+  created_by uuid default auth.uid(),
+  created_at timestamptz default now(),
+  expires_at timestamptz default now() + interval '14 days'
+);
+alter table public.project_invites enable row level security;
+revoke all on table public.project_invites from anon, authenticated;
+
+create or replace function public.create_invite(p uuid, invite_role text default 'editor') returns text
+language plpgsql security definer set search_path = public as $$
+declare t text;
+begin
+  if not exists (select 1 from project_members where project_id = p and user_id = auth.uid() and role = 'owner') then
+    raise exception '只有案場建立者可以產生邀請連結';
+  end if;
+  delete from project_invites where project_id = p and role = invite_role;
+  t := replace(gen_random_uuid()::text, '-', '');
+  insert into project_invites(token, project_id, role) values (t, p, invite_role);
+  return t;
+end $$;
+
+create or replace function public.invite_info(t text) returns table(project_name text, role text, expired boolean)
+language sql security definer stable set search_path = public as $$
+  select pr.name, i.role, i.expires_at < now() from project_invites i join projects pr on pr.id = i.project_id where i.token = t;
+$$;
+
+create or replace function public.join_project(t text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare inv project_invites;
+begin
+  if auth.uid() is null then raise exception '請先登入'; end if;
+  select * into inv from project_invites where token = t;
+  if inv is null then raise exception '邀請連結無效，請向案場建立者要新的連結'; end if;
+  if inv.expires_at < now() then raise exception '邀請連結已過期，請向案場建立者要新的連結'; end if;
+  insert into project_members(project_id, user_id, role) values (inv.project_id, auth.uid(), inv.role)
+  on conflict (project_id, user_id) do nothing;
+  return inv.project_id;
+end $$;
+
+revoke execute on function public.create_invite(uuid, text), public.invite_info(text), public.join_project(text) from public, anon;
+grant execute on function public.create_invite(uuid, text), public.invite_info(text), public.join_project(text) to authenticated;

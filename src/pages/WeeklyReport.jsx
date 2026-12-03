@@ -4,6 +4,7 @@ import { signedUrls, supabase } from '../lib/supabase';
 import { byId, useProject } from '../lib/data';
 import { addDays, fmtShort, today, weekRange } from '../lib/dates';
 import { downloadWord, headcountByTrade, progressStats, sumObj } from '../lib/report';
+import { fmtQty } from '../lib/units';
 
 async function loadWeek(pid, start, end) {
   const prevStart = addDays(start, -7); const prevEnd = addDays(start, -1);
@@ -158,8 +159,8 @@ export default function WeeklyReport() {
             <table className="t"><thead><tr><th>材料</th><th>本週進場</th><th>本週使用</th><th>目前庫存</th><th>人均用量</th></tr></thead>
               <tbody>{mats.map((m) => {
                 return (
-                  <tr key={m.id}><td>{m.name}</td><td>{m.inW} {m.unit}</td><td>{m.used !== null ? `${m.used} ${m.unit}` : '—'}</td>
-                    <td><b style={m.low ? { color: 'var(--red)' } : null}>{m.sEnd !== null ? `${m.sEnd} ${m.unit}` : '—'}</b></td>
+                  <tr key={m.id}><td>{m.name}</td><td>{fmtQty(m.inW, m)}</td><td>{m.used !== null ? fmtQty(m.used, m) : '—'}</td>
+                    <td><b style={m.low ? { color: 'var(--red)' } : null}>{m.sEnd !== null ? fmtQty(m.sEnd, m) : '—'}</b></td>
                     <td>{m.used !== null && manDays ? `${(m.used / manDays).toFixed(1)} ${m.unit}／人日` : '—'}</td></tr>
                 );
               })}</tbody></table>

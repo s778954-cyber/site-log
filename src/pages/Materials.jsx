@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { byId, useProject } from '../lib/data';
 import { addDays, fmtShort, today, weekRange } from '../lib/dates';
 import { DeskPage } from '../components/Shell';
+import { fmtQty } from '../lib/units';
 
 export default function Materials() {
   const { pid, cfg } = useProject();
@@ -55,10 +56,10 @@ export default function Materials() {
             <tbody>
               {rows.map(({ m, c, stock, weekIn, low }) => (
                 <tr key={m.id}>
-                  <td><b>{m.name}</b> <span className="tiny muted">／{m.unit}</span></td>
-                  <td>{weekIn || '—'}</td>
+                  <td><b>{m.name}</b> <span className="tiny muted">／{m.unit}{m.sub_unit && m.per_unit ? `（1 ${m.unit}≈${m.per_unit} ${m.sub_unit}）` : ''}</span></td>
+                  <td>{weekIn ? fmtQty(weekIn, m) : '—'}</td>
                   <td className="muted">{c ? `${fmtShort(c.count_date)} ${c.qty}` : '還沒盤點'}</td>
-                  <td><b style={low ? { color: 'var(--red)' } : null}>{stock !== null ? stock : '—'}</b>{low && <span className="tag red" style={{ marginLeft: 6 }}>該叫料了</span>}</td>
+                  <td><b style={low ? { color: 'var(--red)' } : null}>{stock !== null ? fmtQty(stock, m) : '—'}</b>{low && <span className="tag red" style={{ marginLeft: 6 }}>該叫料了</span>}</td>
                   <td className="muted">{m.safety_stock ?? '—'}</td>
                   <td><div className="row"><input aria-label={`${m.name}盤點數量`} className="input sm" style={{ width: 90 }} inputMode="decimal" placeholder="數量" value={input[m.id] ?? ''} onChange={(e) => setInput({ ...input, [m.id]: e.target.value.replace(/[^\d.]/g, '') })} /><button className="btn sm soft" onClick={() => saveCount(m)}>記錄</button></div></td>
                 </tr>
@@ -76,7 +77,7 @@ export default function Materials() {
             <thead><tr><th>日期</th><th>材料</th><th>數量</th><th>廠商</th><th>卸貨位置</th></tr></thead>
             <tbody>
               {ins.filter((i) => i.log_date >= addDays(d, -30)).map((i) => (
-                <tr key={i.id}><td className="muted">{fmtShort(i.log_date)}</td><td>{M[i.material_id]?.name}</td><td>{i.qty} {M[i.material_id]?.unit}</td><td>{V[i.vendor_id]?.name || '—'}</td><td>{i.location || '—'}</td></tr>
+                <tr key={i.id}><td className="muted">{fmtShort(i.log_date)}</td><td>{M[i.material_id]?.name}</td><td>{fmtQty(i.qty, M[i.material_id], i.per_unit)}</td><td>{V[i.vendor_id]?.name || '—'}</td><td>{i.location || '—'}</td></tr>
               ))}
               {!ins.length && <tr><td colSpan={5} className="empty">還沒有進場記錄</td></tr>}
             </tbody>

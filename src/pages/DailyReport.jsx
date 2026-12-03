@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { byId, useProject } from '../lib/data';
 import { fmtDate } from '../lib/dates';
 import { downloadWord, headcountByTrade, loadDay, sumObj } from '../lib/report';
+import { fmtQty } from '../lib/units';
 
 export default function DailyReport() {
   const { pid, cfg } = useProject();
@@ -70,7 +71,7 @@ export default function DailyReport() {
           <section>
             <h3>三、材料進場</h3>
             <table className="t"><thead><tr><th>材料</th><th>數量</th><th>廠商</th><th>卸貨位置</th></tr></thead>
-              <tbody>{d.ins.map((m) => <tr key={m.id}><td>{M[m.material_id]?.name}</td><td>{m.qty} {M[m.material_id]?.unit}</td><td>{V[m.vendor_id]?.name || '—'}</td><td>{m.location || '—'}</td></tr>)}</tbody></table>
+              <tbody>{d.ins.map((m) => <tr key={m.id}><td>{M[m.material_id]?.name}</td><td>{fmtQty(m.qty, M[m.material_id], m.per_unit)}</td><td>{V[m.vendor_id]?.name || '—'}</td><td>{m.location || '—'}</td></tr>)}</tbody></table>
           </section>
         )}
 

@@ -18,7 +18,7 @@ export function useProjectConfig(pid) {
     const q = (t, order = 'sort') => supabase.from(t).select('*').eq('project_id', pid).order(order);
     const [p, b, tr, m, v, s, tk, me] = await Promise.all([
       supabase.from('projects').select('*').eq('id', pid).single(),
-      q('buildings'), q('trades'), q('materials', 'name'), q('vendors', 'name'), q('stages'), q('stage_tasks'),
+      q('buildings'), q('trades'), q('materials').order('name'), q('vendors').order('name'), q('stages'), q('stage_tasks'),
       supabase.from('project_members').select('role').eq('project_id', pid).eq('user_id', (await supabase.auth.getUser()).data.user?.id).maybeSingle()
     ]);
     const err = [p, b, tr, m, v, s, tk].find((r) => r.error);
