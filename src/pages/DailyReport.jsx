@@ -27,6 +27,9 @@ export default function DailyReport() {
   const photos = d.photos.filter((p) => p.in_report && p.entry_id);
   const safety = Object.entries(d.log?.safety || {}).filter(([, v]) => v).map(([k]) => k);
 
+  const NUMS = ['一', '二', '三', '四', '五', '六', '七', '八'];
+  let secNo = 0;
+  const no = () => NUMS[secNo++];
   return (
     <div style={{ background: 'var(--bg)', minHeight: '100vh' }}>
       <div className="report-bar no-print">
@@ -50,7 +53,7 @@ export default function DailyReport() {
         </div>
 
         <section>
-          <h3>一、出工人數（依工種）</h3>
+          <h3>{no()}、出工人數（依工種）</h3>
           <table className="t"><thead><tr><th style={{ width: 90 }}>工種</th><th style={{ width: 60 }}>人數</th><th>位置</th></tr></thead>
             <tbody>
               {Object.entries(hc).filter(([, v]) => v).map(([k, v]) => <tr key={k}><td>{k}</td><td><b>{v}</b></td><td>{(where[k] || []).join('、')}</td></tr>)}
@@ -59,7 +62,7 @@ export default function DailyReport() {
         </section>
 
         <section>
-          <h3>二、施工內容（依位置）</h3>
+          <h3>{no()}、施工內容（依位置）</h3>
           <table className="t"><thead><tr><th style={{ width: 80 }}>棟別</th><th style={{ width: 110 }}>樓層</th><th style={{ width: 90 }}>工種</th><th>工作內容</th></tr></thead>
             <tbody>
               {sorted.map((e) => <tr key={e.id}><td>{B[e.building_id]?.name}</td><td>{e.floor}{moved(e)}</td><td>{T[e.trade_id]?.name} {e.headcount}</td><td>{e.content}</td></tr>)}
@@ -69,7 +72,7 @@ export default function DailyReport() {
 
         {(d.ins.length > 0 || d.uses.length > 0) && (
           <section>
-            <h3>三、材料</h3>
+            <h3>{no()}、材料</h3>
             <table className="t"><thead><tr><th style={{ width: 60 }}></th><th>材料</th><th>數量</th><th>廠商／使用位置</th><th>備註</th></tr></thead>
               <tbody>
                 {d.ins.map((m) => <tr key={m.id}><td>進場</td><td>{M[m.material_id]?.name}</td><td>{fmtQty(m.qty, M[m.material_id], m.per_unit, m.spec)}</td><td>{V[m.vendor_id]?.name || '—'}</td><td>{m.location || ''}</td></tr>)}
@@ -79,7 +82,7 @@ export default function DailyReport() {
         )}
 
         <section>
-          <h3>{d.ins.length || d.uses.length ? '四' : '三'}、缺失與待辦</h3>
+          <h3>{no()}、缺失</h3>
           <table className="t"><thead><tr><th style={{ width: 110 }}>位置</th><th>內容</th><th style={{ width: 80 }}>指派</th><th style={{ width: 70 }}>狀態</th></tr></thead>
             <tbody>
               {issues.map((e) => <tr key={e.id}><td>{loc(e)}</td><td>{e.content}</td><td>{T[e.trade_id]?.name || '—'}</td><td style={{ color: e.issue_status === 'done' ? '#166534' : 'var(--red)', fontWeight: 500 }}>{e.issue_status === 'done' ? '已改善' : e.issue_status === 'fixing' ? '改善中' : '未處理'}</td></tr>)}
@@ -89,11 +92,18 @@ export default function DailyReport() {
 
         {(safety.length > 0 || d.log?.notes) && (
           <section>
-            <h3>{d.ins.length || d.uses.length ? '五' : '四'}、勞安與重要事項</h3>
+            <h3>{no()}、勞安與重要事項</h3>
             {safety.length > 0 && <div>勞安：{safety.map((s) => `☑ ${s}`).join('　')}</div>}
             {d.log?.notes && <div style={{ whiteSpace: 'pre-wrap', marginTop: 6 }}>{d.log.notes}</div>}
           </section>
         )}
+
+        <section>
+          <h3>{no()}、明日待辦事項</h3>
+          {d.log?.todo?.trim()
+            ? <ol style={{ margin: 0, paddingLeft: 22, lineHeight: 1.9 }}>{d.log.todo.split('\n').map((t) => t.trim()).filter(Boolean).map((t, i) => <li key={i}>{t.replace(/^[-•・\d.、)）\s]+/, '')}</li>)}</ol>
+            : <div className="muted">無</div>}
+        </section>
 
         {photos.length > 0 && (
           <section>
@@ -101,11 +111,13 @@ export default function DailyReport() {
             <div className="r-photos">
               {photos.map((p) => {
                 const e = d.entries.find((x) => x.id === p.entry_id);
+                const after = e?.kind === 'issue' && p.is_after;
                 return (
                   <figure key={p.id} style={{ margin: 0 }}>
                     <img src={p.url} alt="" />
                     <figcaption className="tiny" style={{ color: e?.kind === 'issue' ? 'var(--red)' : 'var(--muted)', marginTop: 4 }}>
                       {e ? `${loc(e)}｜${e.kind === 'issue' ? '缺失 ' : (T[e.trade_id]?.name || '') + ' '}${e.content || ''}` : ''}
+                      {after && <span style={{ color: '#166534', fontWeight: 700 }}>（已改善）</span>}
                     </figcaption>
                   </figure>
                 );

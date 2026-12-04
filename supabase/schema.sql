@@ -371,3 +371,6 @@ begin
 end $$;
 revoke execute on function public.delete_project(uuid, text) from public, anon;
 grant execute on function public.delete_project(uuid, text) to authenticated;
+
+-- ---------- 日報：明日待辦事項（2026-12-05 新增）----------
+alter table public.daily_logs add column if not exists todo text;

@@ -55,7 +55,7 @@ export default function Daily() {
 
   const confirm = async () => {
     try {
-      await saveLog(pid, date, { headcount: hc, notes: log.notes || '', safety: log.safety || {}, weather_am: log.weather_am, weather_pm: log.weather_pm, locked: true });
+      await saveLog(pid, date, { headcount: hc, notes: log.notes || '', todo: log.todo || '', safety: log.safety || {}, weather_am: log.weather_am, weather_pm: log.weather_pm, locked: true });
       nav(`/p/${pid}/report/daily/${date}`);
     } catch (e) { setMsg(e.message); }
   };
@@ -198,6 +198,11 @@ export default function Daily() {
               <div className="card pad stack" style={{ gap: 8 }}>
                 <div className="title" style={{ fontSize: 16 }}>重要事項（選填）</div>
                 <textarea className="input" disabled={locked} placeholder="例如：業主下午到場查看樣品屋" value={log.notes || ''} onChange={(e) => setLog({ ...log, notes: e.target.value })} onBlur={() => update({ notes: log.notes || '' })} />
+              </div>
+
+              <div className="card pad stack" style={{ gap: 8 }}>
+                <div className="title" style={{ fontSize: 16 }}>明日待辦事項</div>
+                <textarea className="input" disabled={locked} placeholder={'一行一件，例如：\n4F 灌漿前鋼筋查驗\n通知磁磚廠商補料'} value={log.todo || ''} onChange={(e) => setLog({ ...log, todo: e.target.value })} onBlur={() => update({ todo: log.todo || '' })} />
               </div>
 
               <div className="tiny muted" style={{ textAlign: 'center' }}>按右上「確認並生成日報」後會鎖定，可存成 PDF 或下載 Word</div>
