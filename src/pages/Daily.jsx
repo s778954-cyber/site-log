@@ -4,7 +4,8 @@ import { supabase } from '../lib/supabase';
 import { byId, useProject } from '../lib/data';
 import { addDays, fmtDate, fmtTime, today } from '../lib/dates';
 import { headcountByTrade, loadDay, progressStats, saveLog, sumObj } from '../lib/report';
-import { DeskPage, PendingBanner } from '../components/Shell';
+import { DeskPage, PendingBanner, useIsMobile } from '../components/Shell';
+import DeskRecordPanel from '../components/DeskRecordPanel';
 import { fmtQty } from '../lib/units';
 
 const WEATHER = ['晴', '多雲', '陰', '雨', '大雨', '颱風'];
@@ -24,6 +25,8 @@ export default function Daily() {
   const [openIssues, setOpenIssues] = useState(0);
   const [prog, setProg] = useState(null);
   const [msg, setMsg] = useState('');
+  const [panel, setPanel] = useState(null); // null／'new'／entry
+  const mobile = useIsMobile();
 
   const load = useCallback(async () => {
     const d = await loadDay(pid, date);
@@ -108,7 +111,7 @@ export default function Daily() {
                   <div className="row">
                     <select aria-label="篩選棟別" className="select sm" style={{ width: 120 }} value={fb} onChange={(e) => setFb(e.target.value)}><option value="">全部棟別</option>{cfg.buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
                     <select aria-label="篩選工種" className="select sm" style={{ width: 120 }} value={ft} onChange={(e) => setFt(e.target.value)}><option value="">全部工種</option>{cfg.trades.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
-                    {!locked && date === today() && <Link className="btn sm soft" to={`/p/${pid}/record/new`}>＋ 新增一筆</Link>}
+                    {!locked && (mobile ? (date === today() && <Link className="btn sm soft" to={`/p/${pid}/record/new`}>＋ 新增一筆</Link>) : <button className="btn sm primary" onClick={() => setPanel('new')}>＋ 新增一筆</button>)}
                   </div>
                 </div>
                 <div className="table-wrap">
@@ -116,7 +119,7 @@ export default function Daily() {
                     <thead><tr><th>時間</th><th>位置</th><th>工種</th><th>人數</th><th>工作內容</th><th>照片</th></tr></thead>
                     <tbody>
                       {rows.map((e) => (
-                        <tr key={e.id} className={`click ${e.kind === 'issue' ? 'issue' : ''}`} onClick={() => !locked && nav(`/p/${pid}/record/${e.id}`)}>
+                        <tr key={e.id} className={`click ${e.kind === 'issue' ? 'issue' : ''}`} onClick={() => !locked && (mobile ? nav(`/p/${pid}/record/${e.id}`) : setPanel(e))}>
                           <td className="muted">{fmtTime(e.created_at)}</td>
                           <td><b style={e.kind === 'issue' ? { color: 'var(--red)' } : null}>{locLabel(e)}</b>
                             {e.moved_floor && <div className="tiny" style={{ color: '#92400E' }}>{e.moved_period} → {e.moved_building_id !== e.building_id ? B[e.moved_building_id]?.name + ' ' : ''}{e.moved_floor}</div>}</td>
@@ -131,7 +134,7 @@ export default function Daily() {
                     </tbody>
                   </table>
                 </div>
-                <div className="tiny muted" style={{ padding: '10px 16px' }}>點任一列可修改內容、補照片或補「轉往其他位置」</div>
+                <div className="tiny muted" style={{ padding: '10px 16px' }}>{locked ? '日報已鎖定，要修改請先按上方「解鎖修改」' : '點任一列可修改內容、補照片或補「轉往其他位置」'}</div>
               </section>
 
               <section className="card pad stack">
@@ -195,6 +198,7 @@ export default function Daily() {
           </div>
         </>
       )}
+      {panel && <DeskRecordPanel date={date} entry={panel === 'new' ? null : panel} onClose={() => setPanel(null)} onSaved={load} />}
     </DeskPage>
   );
 }

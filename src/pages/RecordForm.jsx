@@ -121,7 +121,7 @@ export default function RecordForm() {
     <MobileShell
       title={id ? '修改記錄' : '新增記錄'}
       left={<BackButton />}
-      right={<button className="tag navy" style={{ fontSize: 14, padding: '6px 10px', border: 'none' }} onClick={() => setEditLoc(!editLoc)}>{B[b]?.name} ・ {f}</button>}
+      right={<button className="tag navy" style={{ fontSize: 14, padding: '6px 10px', border: 'none' }} onClick={() => setEditLoc(!editLoc)}>{B[b]?.name} ・ {f} {editLoc ? '▴' : '更改 ▾'}</button>}
       tabs={false}
       action={<button className="btn primary big" disabled={busy} onClick={save}>{busy ? '儲存中…' : '儲存'}</button>}
     >

@@ -18,6 +18,7 @@ export default function Materials() {
   const [form, setForm] = useState({ tab: 'in', mat: '', qty: '', pieces: false, per: '', spec: '', vendor: '', loc: '', b: '', f: '', note: '', date: today() });
   const [creating, setCreating] = useState(null);
   const [q, setQ] = useState('');
+  const [showRecent, setShowRecent] = useState(false);
   const d = today();
   const { start } = weekRange(d);
 
@@ -153,8 +154,11 @@ export default function Materials() {
       )}
 
       <section className="card">
-        <div className="sec-head"><div className="title" style={{ fontSize: 16 }}>最近 30 天記錄</div></div>
-        <div className="table-wrap">
+        <button className="sec-head" style={{ width: '100%', background: 'none', border: 'none', cursor: 'pointer', borderBottom: showRecent ? '1px solid var(--line)' : 'none' }} onClick={() => setShowRecent(!showRecent)}>
+          <span className="title" style={{ fontSize: 16 }}>最近 30 天記錄 <span className="small muted" style={{ fontWeight: 400 }}>{recent.length} 筆</span></span>
+          <span className="link">{showRecent ? '收起 ▴' : '展開 ▾'}</span>
+        </button>
+        {showRecent && <div className="table-wrap">
           <table className="t" style={{ minWidth: 700 }}>
             <thead><tr><th>日期</th><th></th><th>材料</th><th>數量</th><th>廠商／位置</th><th>備註</th></tr></thead>
             <tbody>
@@ -171,7 +175,7 @@ export default function Materials() {
               {!recent.length && <tr><td colSpan={6} className="empty">還沒有記錄</td></tr>}
             </tbody>
           </table>
-        </div>
+        </div>}
       </section>
     </DeskPage>
   );
