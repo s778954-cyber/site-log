@@ -353,3 +353,21 @@ drop policy if exists material_uses_write on public.material_uses;
 create policy material_uses_read on public.material_uses for select using (is_member(project_id));
 create policy material_uses_write on public.material_uses for all using (can_edit(project_id)) with check (can_edit(project_id));
 grant select, insert, update, delete on table public.material_uses to authenticated;
+
+
+-- ---------- 刪除整個案場（2026-12-04 新增）----------
+-- 只有建立者可以刪，而且要傳入確認字「刪除」
+create or replace function public.delete_project(p uuid, confirm_text text) returns text
+language plpgsql security definer set search_path = public as $$
+begin
+  if confirm_text is distinct from '刪除' then
+    return '確認文字不正確，沒有刪除';
+  end if;
+  if not exists (select 1 from project_members where project_id = p and user_id = auth.uid() and role = 'owner') then
+    return '只有案場建立者可以刪除案場';
+  end if;
+  delete from projects where id = p;
+  return 'ok';
+end $$;
+revoke execute on function public.delete_project(uuid, text) from public, anon;
+grant execute on function public.delete_project(uuid, text) to authenticated;

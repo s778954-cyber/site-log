@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { supabase } from '../lib/supabase';
 import { useProject } from '../lib/data';
@@ -347,6 +348,77 @@ function Members({ isOwner }) {
   );
 }
 
+
+// 刪除整個案場：要輸入「刪除」兩個字才按得下去
+async function removeProjectPhotos(pid) {
+  const bucket = supabase.storage.from('photos');
+  const listAll = async (path) => {
+    const out = [];
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await bucket.list(path, { limit: 1000, offset });
+      if (error) throw error;
+      out.push(...(data || []));
+      if (!data || data.length < 1000) break;
+    }
+    return out;
+  };
+  const top = await listAll(pid);
+  const folders = top.filter((x) => !x.id); // 依日期分的資料夾
+  const files = top.filter((x) => x.id).map((x) => `${pid}/${x.name}`);
+  for (const f of folders) (await listAll(`${pid}/${f.name}`)).filter((x) => x.id).forEach((x) => files.push(`${pid}/${f.name}/${x.name}`));
+  for (let i = 0; i < files.length; i += 100) {
+    const { error } = await bucket.remove(files.slice(i, i + 100));
+    if (error) throw error;
+  }
+  return files.length;
+}
+
+function DeleteProject({ project }) {
+  const nav = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const ok = text.trim() === '刪除';
+  const run = async () => {
+    if (!ok) return;
+    setBusy(true); setMsg('正在刪除照片…');
+    try {
+      await removeProjectPhotos(project.id);
+      setMsg('正在刪除資料…');
+      const { data, error } = await supabase.rpc('delete_project', { p: project.id, confirm_text: '刪除' });
+      if (error) throw error;
+      if (data !== 'ok') throw new Error(data);
+      localStorage.removeItem(`cfg:${project.id}`);
+      if (localStorage.getItem('last-project') === project.id) localStorage.removeItem('last-project');
+      nav('/projects', { replace: true });
+    } catch (e) { setMsg(`刪除失敗：${e.message}`); setBusy(false); }
+  };
+  return (
+    <section className="danger-zone">
+      <div className="sec-head">
+        <div>
+          <div className="title" style={{ color: 'var(--red)' }}>刪除這個案場</div>
+          <div className="small muted" style={{ marginTop: 4 }}>所有記錄、照片、日報、物料、進度和成員都會一起刪除，無法復原。</div>
+        </div>
+        {!open && <button className="btn danger" onClick={() => setOpen(true)}>刪除案場…</button>}
+      </div>
+      {open && (
+        <div className="pad stack" style={{ gap: 10, maxWidth: 520 }}>
+          <label className="label">確定要刪除「{project.name}」的話，請在下面輸入「刪除」兩個字
+            <input className="input" autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="刪除" disabled={busy} />
+          </label>
+          <div className="row">
+            <button className="btn danger solid" disabled={!ok || busy} onClick={run}>{busy ? '刪除中…' : '永久刪除這個案場'}</button>
+            <button className="btn" disabled={busy} onClick={() => { setOpen(false); setText(''); setMsg(''); }}>取消</button>
+          </div>
+          {msg && <div className={msg.startsWith('刪除失敗') ? 'error' : 'small muted'}>{msg}</div>}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function Settings() {
   const { cfg, reload } = useProject();
   const canEdit = cfg.role !== 'viewer';
@@ -368,6 +440,7 @@ export default function Settings() {
       </div>
       <MaterialList items={cfg.materials} canEdit={canEdit} />
       <Members isOwner={cfg.role === 'owner'} />
+      {cfg.role === 'owner' && <DeleteProject project={p} />}
     </DeskPage>
   );
 }

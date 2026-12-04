@@ -37,12 +37,12 @@ export default function Progress() {
     if (error) setErr(error.message);
   };
 
-  const cols = `80px repeat(${tasks.length || 1}, minmax(72px, 1fr)) 64px`;
+  const cols = `86px repeat(${tasks.length || 1}, minmax(72px, 1fr)) 140px`;
 
   return (
     <DeskPage sub="進度表" title="每一層做到哪裡了？" actions={<>
-      <div className="kpi" style={{ padding: '8px 14px' }}><div className="tiny muted">整個案場（{cfg.stages.find((s) => s.id === all.stageId)?.name}）</div><div className="v" style={{ fontSize: 20 }}>{all.total}%</div></div>
-      <div className="kpi" style={{ padding: '8px 14px', borderColor: 'var(--navy)' }}><div className="tiny muted">{b.name}</div><div className="v" style={{ fontSize: 20, color: 'var(--navy)' }}>{stats.perBuilding[b.id]}%</div></div>
+      <div className="kpi solo" style={{ padding: '8px 16px' }}><div className="tiny muted">整個案場（{cfg.stages.find((s) => s.id === all.stageId)?.name}）</div><div className="v" style={{ fontSize: 28 }}>{all.total}%</div></div>
+      <div className="kpi solo cur" style={{ padding: '8px 16px' }}><div className="tiny muted">{b.name}</div><div className="v" style={{ fontSize: 28 }}>{stats.perBuilding[b.id]}%</div></div>
     </>}>
       {err && <div className="error">{err}</div>}
       <div className="row wrap between">
@@ -58,15 +58,15 @@ export default function Progress() {
           <span className="row" style={{ gap: 6 }}><span style={{ width: 14, height: 14, borderRadius: 4, border: '1.5px solid var(--line2)' }} />還沒做</span>
           <span className="row" style={{ gap: 6 }}><span style={{ width: 14, height: 14, borderRadius: 4, background: 'var(--amber)' }} />施工中</span>
           <span className="row" style={{ gap: 6 }}><span style={{ width: 14, height: 14, borderRadius: 4, background: 'var(--green)' }} />完成</span>
-          <span className="row" style={{ gap: 6 }}><span style={{ width: 14, height: 14, borderRadius: 4, background: 'var(--soft)' }} />這層不用做</span>
+          <span className="row" style={{ gap: 6 }}><span style={{ width: 14, height: 14, borderRadius: 4, background: '#E6E7E3' }} />這層不用做</span>
         </div>
       </div>
 
       <section className="card table-wrap">
         {!tasks.length ? <div className="empty">這個階段還沒有設定工作，請到「案場設定」新增</div> : (
           <div style={{ minWidth: 120 + tasks.length * 90 }}>
-            <div className="pg-row" style={{ gridTemplateColumns: cols, background: 'var(--soft2)', borderBottom: '1px solid var(--line)', fontSize: 13, color: 'var(--muted)', fontWeight: 500 }}>
-              <span>樓層</span>{tasks.map((t) => <span key={t.id}>{t.name}</span>)}<span style={{ textAlign: 'right' }}>本層</span>
+            <div className="pg-row" style={{ gridTemplateColumns: cols, background: 'var(--paper)', fontSize: 13, color: 'var(--muted)', fontWeight: 500, paddingTop: 12, paddingBottom: 12, borderBottom: '6px solid var(--ink)' }}>
+              <span style={{ paddingLeft: 18 }}>樓層</span>{tasks.map((t) => <span key={t.id}>{t.name}</span>)}<span>本層進度</span>
             </div>
             {floors.map((f) => {
               let tot = 0; let got = 0;
@@ -79,15 +79,16 @@ export default function Progress() {
                   : <span key={t.id} className="pg-cell na" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>—</span>;
               });
               return (
-                <div key={f} className="pg-row" style={{ gridTemplateColumns: cols }}>
-                  <b style={{ fontSize: 16 }}>{f}</b>{cells}<span style={{ textAlign: 'right', fontWeight: 700 }}>{tot ? `${Math.round((got / tot) * 100)}%` : '—'}</span>
+                <div key={f} className={`pg-row ${f === '1F' ? 'ground' : ''}`} style={{ gridTemplateColumns: cols }}>
+                  <span className="pg-floor">{f}</span>{cells}
+                  <span className="pg-pct">{tot ? <><span className="bar"><i style={{ width: `${Math.round((got / tot) * 100)}%` }} /></span><span className="num">{Math.round((got / tot) * 100)}%</span></> : <span className="muted">—</span>}</span>
                 </div>
               );
             })}
           </div>
         )}
       </section>
-      <div className="small muted">點一下格子就換狀態：還沒做 → 施工中 → 完成。灰色是這層不用做的工作，不算進 %。</div>
+      <div className="small muted">點一下格子就換狀態：還沒做 → 施工中 → 完成。斜線格是這層不用做的工作，不算進 %。</div>
     </DeskPage>
   );
 }

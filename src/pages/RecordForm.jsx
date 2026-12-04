@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { signedUrls, supabase } from '../lib/supabase';
 import { byId, pushRecent, recentContents, useProject } from '../lib/data';
 import { buildingFloors } from '../lib/floors';
-import { today } from '../lib/dates';
+import { fmtShort, today } from '../lib/dates';
 import { compressPhoto } from '../lib/photo';
 import { saveOffline, uuid } from '../lib/offline';
 import { BackButton, MobileShell } from '../components/Shell';
@@ -13,6 +13,8 @@ import { usePosition } from './Patrol';
 export default function RecordForm() {
   const { pid, cfg, reload } = useProject();
   const { id } = useParams();
+  const [search] = useSearchParams();
+  const forDate = /^\d{4}-\d{2}-\d{2}$/.test(search.get('date') || '') ? search.get('date') : today();
   const nav = useNavigate();
   const [pos] = usePosition(pid, cfg.buildings);
   const B = byId(cfg.buildings);
@@ -67,7 +69,7 @@ export default function RecordForm() {
     setBusy(true); setErr('');
     try {
       const rowId = orig?.id || uuid();
-      const logDate = orig?.log_date || today();
+      const logDate = orig?.log_date || forDate;
       const row = {
         id: rowId, project_id: pid, log_date: logDate, kind,
         building_id: b, floor: f, trade_id: trade || null,
@@ -120,8 +122,9 @@ export default function RecordForm() {
   return (
     <MobileShell
       title={id ? '修改記錄' : '新增記錄'}
+      sub={!id && forDate !== today() ? `補登 ${fmtShort(forDate)}` : undefined}
       left={<BackButton />}
-      right={<button className="tag navy" style={{ fontSize: 14, padding: '6px 10px', border: 'none' }} onClick={() => setEditLoc(!editLoc)}>{B[b]?.name} ・ {f} {editLoc ? '▴' : '更改 ▾'}</button>}
+      right={<button aria-expanded={editLoc} style={{ height: 38, borderRadius: 19, border: '1.5px solid var(--ink)', background: '#fff', padding: '0 12px', fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }} onClick={() => setEditLoc(!editLoc)}>{B[b]?.name} <span className="num" style={{ fontSize: 18 }}>{f}</span><span className="small muted" style={{ fontWeight: 500 }}>{editLoc ? '收起' : '更改'}</span></button>}
       tabs={false}
       action={<button className="btn primary big" disabled={busy} onClick={save}>{busy ? '儲存中…' : '儲存'}</button>}
     >
@@ -138,13 +141,16 @@ export default function RecordForm() {
       </div>
 
       <div className="card pad stack">
-        <SelectWithAdd label={kind === 'issue' ? '指派工種' : '工種'} value={trade} onChange={setTrade} options={cfg.trades} table="trades" projectId={pid} onAdded={reload} allowEmpty={kind === 'issue'} placeholder={kind === 'issue' ? '（之後再指派）' : '請選擇'} />
         {kind === 'work' && recentTrades.length > 0 && (
-          <div className="row wrap small muted">最近：{recentTrades.map((t) => <button key={t.id} className="chip" onClick={() => setTrade(t.id)}>{t.name}</button>)}</div>
+          <div className="stack" style={{ gap: 8 }}>
+            <div className="label">工種（最近用過）</div>
+            <div className="row wrap">{recentTrades.map((t) => <button key={t.id} className={`chip big ${trade === t.id ? 'on' : ''}`} onClick={() => setTrade(t.id)}>{t.name}</button>)}</div>
+          </div>
         )}
+        <SelectWithAdd label={kind === 'issue' ? '指派工種' : recentTrades.length ? '全部工種' : '工種'} value={trade} onChange={setTrade} options={cfg.trades} table="trades" projectId={pid} onAdded={reload} allowEmpty={kind === 'issue'} placeholder={kind === 'issue' ? '（之後再指派）' : '請選擇'} />
         {kind === 'work' && (
           <div className="row between">
-            <span className="small muted bold">人數</span>
+            <span className="label">人數</span>
             <div className="stepper">
               <button aria-label="減少" onClick={() => setCount(Math.max(1, count - 1))}>−</button>
               <input aria-label="人數" className="n" style={{ border: 'none', width: 50 }} inputMode="numeric" value={count} onChange={(e) => setCount(Math.max(0, parseInt(e.target.value || '0', 10)))} />

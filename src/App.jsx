@@ -78,6 +78,7 @@ export default function App() {
           <Route path="/p/:pid" element={<ProjectLayout />}>
             <Route index element={<Home />} />
             <Route path="patrol" element={<Patrol />} />
+            <Route path="patrol/:date" element={<Patrol />} />
             <Route path="record/new" element={<RecordForm />} />
             <Route path="record/:id" element={<RecordForm />} />
             <Route path="material-in" element={<MaterialIn />} />

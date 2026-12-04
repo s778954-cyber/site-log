@@ -81,8 +81,10 @@ export default function Daily() {
         <input className="input sm" type="date" style={{ width: 160 }} value={date} onChange={(e) => e.target.value && nav(`/p/${pid}/daily/${e.target.value}`)} />
         <button className="btn sm" onClick={() => nav(`/p/${pid}/daily/${addDays(date, 1)}`)} aria-label="後一天">›</button>
         {date !== today() && <button className="btn sm" onClick={() => nav(`/p/${pid}/daily`)}>今天</button>}
-        <select aria-label="上午天氣" className="select sm" style={{ width: 110 }} value={log.weather_am || ''} disabled={locked} onChange={(e) => update({ weather_am: e.target.value })}><option value="">上午天氣</option>{WEATHER.map((w) => <option key={w}>{w}</option>)}</select>
-        <select aria-label="下午天氣" className="select sm" style={{ width: 110 }} value={log.weather_pm || ''} disabled={locked} onChange={(e) => update({ weather_pm: e.target.value })}><option value="">下午天氣</option>{WEATHER.map((w) => <option key={w}>{w}</option>)}</select>
+        <span style={{ width: 8 }} />
+        {!locked
+          ? <button className="btn cta" onClick={confirm} disabled={!day}>確認並生成日報</button>
+          : <Link className="btn cta" to={`/p/${pid}/report/daily/${date}`}>查看日報</Link>}
       </>}
     >
       <PendingBanner />
@@ -120,14 +122,14 @@ export default function Daily() {
                     <tbody>
                       {rows.map((e) => (
                         <tr key={e.id} className={`click ${e.kind === 'issue' ? 'issue' : ''}`} onClick={() => !locked && (mobile ? nav(`/p/${pid}/record/${e.id}`) : setPanel(e))}>
-                          <td className="muted">{fmtTime(e.created_at)}</td>
-                          <td><b style={e.kind === 'issue' ? { color: 'var(--red)' } : null}>{locLabel(e)}</b>
-                            {e.moved_floor && <div className="tiny" style={{ color: '#92400E' }}>{e.moved_period} → {e.moved_building_id !== e.building_id ? B[e.moved_building_id]?.name + ' ' : ''}{e.moved_floor}</div>}</td>
+                          <td className="muted num" style={{ fontWeight: 600 }}>{fmtTime(e.created_at)}</td>
+                          <td className="loc-cell" style={e.kind === 'issue' ? { color: 'var(--red)' } : null}><small>{B[e.building_id]?.name || ''}</small>{e.floor}
+                            {e.moved_floor && <div className="move-tag" style={{ fontFamily: 'inherit' }}>{e.moved_period} → {e.moved_building_id !== e.building_id ? B[e.moved_building_id]?.name + ' ' : ''}{e.moved_floor}</div>}</td>
                           {e.kind === 'issue'
                             ? <td colSpan={2} style={{ color: 'var(--red)', fontWeight: 500 }}>缺失 {T[e.trade_id] ? `→ ${T[e.trade_id].name}` : ''}</td>
-                            : <><td>{T[e.trade_id]?.name || '—'}</td><td>{e.headcount}</td></>}
+                            : <><td>{T[e.trade_id]?.name || '—'}</td><td className="num" style={{ fontSize: 18 }}>{e.headcount}</td></>}
                           <td>{e.content}</td>
-                          <td className="row">{entryPhotos(e.id).slice(0, 3).map((p) => <img key={p.id} src={p.url} alt="" style={{ width: 40, height: 30, objectFit: 'cover', borderRadius: 4 }} />)}</td>
+                          <td><div className="row" style={{ gap: 4 }}>{entryPhotos(e.id).slice(0, 3).map((p) => <img key={p.id} src={p.url} alt="" style={{ width: 44, height: 32, objectFit: 'cover', borderRadius: 5 }} />)}</div></td>
                         </tr>
                       ))}
                       {!rows.length && <tr><td colSpan={6} className="empty">沒有記錄</td></tr>}
@@ -146,7 +148,7 @@ export default function Daily() {
                     const cap = e ? `${locLabel(e)} ${e.kind === 'issue' ? '缺失' : T[e.trade_id]?.name || ''}` : '送貨單';
                     return (
                       <figure key={p.id} onClick={() => !locked && togglePhoto(p)} style={{ cursor: 'pointer' }}>
-                        <img src={p.url} alt={cap} className={p.in_report ? '' : 'off'} style={p.in_report ? { outline: '2px solid var(--navy)' } : null} />
+                        <img src={p.url} alt={cap} className={p.in_report ? 'picked' : 'off'} />
                         <figcaption>{p.in_report ? '✓ ' : ''}{cap}</figcaption>
                       </figure>
                     );
@@ -156,6 +158,14 @@ export default function Daily() {
             </div>
 
             <aside className="side">
+              <div className="card pad stack" style={{ gap: 10 }}>
+                <div className="title" style={{ fontSize: 16 }}>天氣</div>
+                <div className="row">
+                  <label className="label grow">上午<select aria-label="上午天氣" className="select sm" value={log.weather_am || ''} disabled={locked} onChange={(e) => update({ weather_am: e.target.value })}><option value="">未填</option>{WEATHER.map((w) => <option key={w}>{w}</option>)}</select></label>
+                  <label className="label grow">下午<select aria-label="下午天氣" className="select sm" value={log.weather_pm || ''} disabled={locked} onChange={(e) => update({ weather_pm: e.target.value })}><option value="">未填</option>{WEATHER.map((w) => <option key={w}>{w}</option>)}</select></label>
+                </div>
+              </div>
+
               <div className="card pad stack" style={{ gap: 10 }}>
                 <div className="title" style={{ fontSize: 16 }}>確認今日人數</div>
                 <div className="tiny muted">系統依記錄加總，可手動修正</div>
@@ -190,10 +200,7 @@ export default function Daily() {
                 <textarea className="input" disabled={locked} placeholder="例如：業主下午到場查看樣品屋" value={log.notes || ''} onChange={(e) => setLog({ ...log, notes: e.target.value })} onBlur={() => update({ notes: log.notes || '' })} />
               </div>
 
-              {!locked
-                ? <button className="btn primary big" onClick={confirm}>確認並生成日報</button>
-                : <Link className="btn primary big" to={`/p/${pid}/report/daily/${date}`}>查看日報</Link>}
-              <div className="tiny muted" style={{ textAlign: 'center' }}>生成後鎖定，可存成 PDF 或下載 Word</div>
+              <div className="tiny muted" style={{ textAlign: 'center' }}>按右上「確認並生成日報」後會鎖定，可存成 PDF 或下載 Word</div>
             </aside>
           </div>
         </>

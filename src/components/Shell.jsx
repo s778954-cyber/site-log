@@ -38,7 +38,7 @@ export function MobileShell({ title, sub, left, right, action, children, tabs = 
       <header className="m-head">
         {left}
         <div className="grow">
-          {sub && <div className="tiny muted">{sub}</div>}
+          {sub && <div className="small muted">{sub}</div>}
           <div className="title" style={{ fontSize: 18 }}>{title}</div>
         </div>
         {right}
@@ -97,30 +97,44 @@ export function DesktopShell({ children }) {
   const [projects, setProjects] = useState([]);
   const [isAdmin, setIsAdmin] = useState(false);
   const [me, setMe] = useState('');
+  const [openIssues, setOpenIssues] = useState(0);
   useEffect(() => {
     supabase.from('projects').select('id,name').order('created_at').then(({ data }) => setProjects(data || []));
     supabase.rpc('is_app_admin').then(({ data }) => setIsAdmin(!!data));
     supabase.auth.getUser().then(({ data }) => setMe(data.user?.user_metadata?.username || data.user?.email || ''));
   }, []);
-  const items = [
-    ['daily', '每日日誌'], ['issues', '缺失追蹤'], ['materials', '物料'], ['progress', '進度表'], ['weekly', '週報'], ['settings', '案場設定']
+  useEffect(() => {
+    supabase.from('entries').select('id', { count: 'exact', head: true }).eq('project_id', pid).eq('kind', 'issue').neq('issue_status', 'done')
+      .then(({ count }) => setOpenIssues(count || 0));
+  }, [pid]);
+  const groups = [
+    ['記錄', [['daily', '每日日誌'], ['issues', '缺失追蹤'], ['materials', '物料']]],
+    ['彙整', [['progress', '進度表'], ['weekly', '週報']]],
+    ['設定', [['settings', '案場設定']]]
   ];
+  const link = (k, label) => (
+    <NavLink key={k} to={`/p/${pid}/${k}`} className={({ isActive }) => (isActive ? 'on' : '')}>
+      {label}{k === 'issues' && openIssues > 0 && <span className="badge" aria-label={`${openIssues} 項未改善`}>{openIssues}</span>}
+    </NavLink>
+  );
   return (
     <div className="d-shell">
       <nav className="d-nav">
-        <div className="brand">工地日誌</div>
+        <div className="brand"><i aria-hidden="true" />工地日誌</div>
         <select aria-label="切換案場" value={pid} onChange={(e) => (e.target.value === '__new' ? nav('/projects') : nav(`/p/${e.target.value}/daily`))}>
           {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           {!projects.length && cfg?.project && <option value={pid}>{cfg.project.name}</option>}
           <option value="__new">＋ 其他案場／新增</option>
         </select>
-        {items.map(([k, label]) => (
-          <NavLink key={k} to={`/p/${pid}/${k}`} className={({ isActive }) => (isActive ? 'on' : '')}>{label}</NavLink>
+        {groups.map(([g, items]) => (
+          <div key={g} style={{ display: 'contents' }}>
+            <div className="grp">{g}</div>
+            {items.map(([k, label]) => link(k, label))}
+            {g === '設定' && isAdmin && link('admin', '帳號管理')}
+          </div>
         ))}
-        {isAdmin && <NavLink to={`/p/${pid}/admin`} className={({ isActive }) => (isActive ? 'on' : '')}>帳號管理</NavLink>}
         <div className="spacer" />
-        <div style={{ fontSize: 13, color: '#94A3B8', padding: '0 10px 6px' }}>{me}</div>
-        <a href="#" onClick={(e) => { e.preventDefault(); supabase.auth.signOut(); }} style={{ fontSize: 13, color: '#94A3B8' }}>登出</a>
+        <div className="me"><span>{me}</span><a href="#" onClick={(e) => { e.preventDefault(); supabase.auth.signOut(); }}>登出</a></div>
       </nav>
       <main className="d-main">{children}</main>
     </div>
