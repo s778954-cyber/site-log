@@ -126,7 +126,7 @@ export default function Daily() {
                           <td className="loc-cell" style={e.kind === 'issue' ? { color: 'var(--red)' } : null}><small>{B[e.building_id]?.name || ''}</small>{e.floor}
                             {e.moved_floor && <div className="move-tag" style={{ fontFamily: 'inherit' }}>{e.moved_period} → {e.moved_building_id !== e.building_id ? B[e.moved_building_id]?.name + ' ' : ''}{e.moved_floor}</div>}</td>
                           {e.kind === 'issue'
-                            ? <td colSpan={2} style={{ color: 'var(--red)', fontWeight: 500 }}>缺失 {T[e.trade_id] ? `→ ${T[e.trade_id].name}` : ''}</td>
+                            ? <td colSpan={2} style={{ color: 'var(--red)', fontWeight: 500 }}>缺失 {T[e.trade_id] ? `→ ${T[e.trade_id].name}` : ''}<IssueTag s={e.issue_status} /></td>
                             : <><td>{T[e.trade_id]?.name || '—'}</td><td className="num" style={{ fontSize: 18 }}>{e.headcount}</td></>}
                           <td>{e.content}</td>
                           <td><div className="row" style={{ gap: 4 }}>{entryPhotos(e.id).slice(0, 3).map((p) => <img key={p.id} src={p.url} alt="" style={{ width: 44, height: 32, objectFit: 'cover', borderRadius: 5 }} />)}</div></td>
@@ -145,7 +145,7 @@ export default function Daily() {
                 <div className="photo-grid">
                   {day.photos.map((p) => {
                     const e = day.entries.find((x) => x.id === p.entry_id);
-                    const cap = e ? `${locLabel(e)} ${e.kind === 'issue' ? '缺失' : T[e.trade_id]?.name || ''}` : '送貨單';
+                    const cap = e ? `${locLabel(e)} ${e.kind === 'issue' ? (p.is_after ? '改善後' : '缺失') : T[e.trade_id]?.name || ''}` : '送貨單';
                     return (
                       <figure key={p.id} onClick={() => !locked && togglePhoto(p)} style={{ cursor: 'pointer' }}>
                         <img src={p.url} alt={cap} className={p.in_report ? 'picked' : 'off'} />
@@ -208,4 +208,11 @@ export default function Daily() {
       {panel && <DeskRecordPanel date={date} entry={panel === 'new' ? null : panel} onClose={() => setPanel(null)} onSaved={load} />}
     </DeskPage>
   );
+}
+
+// 缺失狀態小字：改善中（黃）、已改善（綠），未處理不另外標
+export function IssueTag({ s }) {
+  if (s === 'done') return <span className="tag green" style={{ marginLeft: 8, verticalAlign: 'middle' }}>已改善</span>;
+  if (s === 'fixing') return <span className="tag amber" style={{ marginLeft: 8, verticalAlign: 'middle' }}>改善中</span>;
+  return null;
 }

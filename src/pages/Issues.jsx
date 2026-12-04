@@ -16,6 +16,8 @@ export default function Issues() {
   const [filter, setFilter] = useState('active');
   const [fb, setFb] = useState('');
   const [err, setErr] = useState('');
+  const [uploading, setUploading] = useState('');
+  const [note, setNote] = useState('');
 
   const load = async () => {
     const { data, error } = await supabase.from('entries').select('*').eq('project_id', pid).eq('kind', 'issue').order('log_date', { ascending: false });
@@ -42,6 +44,7 @@ export default function Issues() {
   };
   const addAfter = async (i, file) => {
     if (!file) return;
+    setUploading(i.id); setErr(''); setNote('');
     try {
       const blob = await compressPhoto(file, `${B[i.building_id]?.name || ''} ${i.floor} 改善後`);
       const id = uuid(); const d = today(); const path = `${pid}/${d}/${id}.jpg`;
@@ -49,9 +52,10 @@ export default function Issues() {
       if (up.error) throw up.error;
       const ins = await supabase.from('photos').insert({ id, project_id: pid, entry_id: i.id, path, log_date: d, is_after: true, in_report: false });
       if (ins.error) throw ins.error;
-      if (i.issue_status !== 'done') await setStatus(i, 'done');
+      setNote('已上傳改善後照片。確認改好了，再把狀態改成「已改善」');
       load();
     } catch (e) { setErr(e.message); }
+    setUploading('');
   };
 
   const shown = (list || []).filter((i) => (filter === 'all' || (filter === 'active' ? i.issue_status !== 'done' : i.issue_status === filter)) && (!fb || i.building_id === fb));
@@ -62,6 +66,7 @@ export default function Issues() {
       <select aria-label="篩選棟別" className="select sm" style={{ width: 120 }} value={fb} onChange={(e) => setFb(e.target.value)}><option value="">全部棟別</option>{cfg.buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
     </>}>
       {err && <div className="error">{err}</div>}
+      {note && <div className="banner" role="status">{note}</div>}
       <div className="kpis">
         <div className="kpi red"><div className="small k">未處理</div><div className="v">{count('open')}</div></div>
         <div className="kpi"><div className="small muted">改善中</div><div className="v">{count('fixing')}</div></div>
@@ -91,8 +96,8 @@ export default function Issues() {
                         {before.slice(0, 2).map((p) => <a key={p.id} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="改善前" style={{ width: 48, height: 36, objectFit: 'cover', borderRadius: 4 }} /></a>)}
                         <span className="muted">→</span>
                         {after.slice(0, 2).map((p) => <a key={p.id} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="改善後" style={{ width: 48, height: 36, objectFit: 'cover', borderRadius: 4, outline: '2px solid var(--green)' }} /></a>)}
-                        <label className="btn sm dashed" style={{ position: 'relative' }}>改善後照片
-                          <input type="file" accept="image/*" capture="environment" style={{ position: 'absolute', inset: 0, opacity: 0 }} onChange={(e) => addAfter(i, e.target.files?.[0])} />
+                        <label className="btn sm dashed" style={{ position: 'relative', opacity: uploading === i.id ? 0.6 : 1 }}>{uploading === i.id ? '上傳中…' : '改善後照片'}
+                          <input type="file" accept="image/*" disabled={uploading === i.id} style={{ position: 'absolute', inset: 0, opacity: 0 }} onChange={(e) => { addAfter(i, e.target.files?.[0]); e.target.value = ''; }} />
                         </label>
                       </div>
                     </td>
@@ -110,7 +115,7 @@ export default function Issues() {
           </table>
         </div>
       )}
-      <div className="tiny muted">上傳「改善後照片」會自動把狀態改成已改善。</div>
+      <div className="tiny muted">上傳改善後照片不會自動改狀態，確認改好後請手動把狀態改成「已改善」。</div>
     </DeskPage>
   );
 }
