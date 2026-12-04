@@ -72,11 +72,12 @@ export default function Issues() {
         <div className="kpi"><div className="small muted">改善中</div><div className="v">{count('fixing')}</div></div>
         <div className="kpi"><div className="small muted">已改善</div><div className="v">{count('done')}</div></div>
       </div>
-      <div className="seg" style={{ maxWidth: 520 }}>
-        {[['active', '待處理'], ['open', '未處理'], ['fixing', '改善中'], ['done', '已改善'], ['all', '全部']].map(([k, l]) => (
-          <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l}</button>
+      <div className="seg" style={{ maxWidth: 420 }} role="tablist" aria-label="篩選缺失">
+        {[['active', '未完成', count('open') + count('fixing')], ['done', '已改善', count('done')], ['all', '全部', (list || []).length]].map(([k, l, n]) => (
+          <button key={k} role="tab" aria-selected={filter === k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l} <span className="num" style={{ marginLeft: 4 }}>{n}</span></button>
         ))}
       </div>
+      {filter === 'active' && <div className="tiny muted" style={{ marginTop: -8 }}>未完成＝未處理＋改善中，每筆的狀態看最右邊那一欄</div>}
       {list === null ? <div className="spinner">讀取中…</div> : (
         <div className="card table-wrap">
           <table className="t" style={{ minWidth: 820 }}>
