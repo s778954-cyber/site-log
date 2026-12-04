@@ -35,7 +35,6 @@ export default function RecordForm() {
   const [oldPhotos, setOldPhotos] = useState([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [editLoc, setEditLoc] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -91,6 +90,7 @@ export default function RecordForm() {
       }
       if (kind === 'work' && trade) {
         localStorage.setItem(`last-trade:${pid}`, trade);
+        localStorage.setItem(`pos:${pid}`, JSON.stringify({ b, f }));
         const rt = [trade, ...((() => { try { return JSON.parse(localStorage.getItem(`recent-trades:${pid}`)) || []; } catch { return []; } })().filter((x) => x !== trade))].slice(0, 6);
         localStorage.setItem(`recent-trades:${pid}`, JSON.stringify(rt));
       }
@@ -119,85 +119,98 @@ export default function RecordForm() {
 
   if (!loaded) return <div className="spinner">讀取中…</div>;
 
+  const fi = floors.indexOf(f);
+  const stepFloor = (d) => { const n = floors[fi + d]; if (n) setF(n); };
+
   return (
     <MobileShell
       title={id ? '修改記錄' : '新增記錄'}
       sub={!id && forDate !== today() ? `補登 ${fmtShort(forDate)}` : undefined}
       left={<BackButton />}
-      right={<button aria-expanded={editLoc} style={{ height: 38, borderRadius: 19, border: '1.5px solid var(--ink)', background: '#fff', padding: '0 12px', fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }} onClick={() => setEditLoc(!editLoc)}>{B[b]?.name} <span className="num" style={{ fontSize: 18 }}>{f}</span><span className="small muted" style={{ fontWeight: 500 }}>{editLoc ? '收起' : '更改'}</span></button>}
       tabs={false}
       action={<button className="btn primary big" disabled={busy} onClick={save}>{busy ? '儲存中…' : '儲存'}</button>}
     >
-      {editLoc && (
-        <div className="card pad row">
-          <label className="label grow">棟別<select className="select" value={b} onChange={(e) => { setB(e.target.value); setF(buildingFloors(B[e.target.value])[0]); }}>{cfg.buildings.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
-          <label className="label grow">樓層<select className="select" value={f} onChange={(e) => setF(e.target.value)}>{floors.map((x) => <option key={x}>{x}</option>)}</select></label>
-        </div>
-      )}
+      {/* 位置：一行搞定，走到上一層／下一層直接按箭頭 */}
+      <div className="locbar">
+        <select aria-label="棟別" className="loc-b" value={b} onChange={(e) => { const nb = B[e.target.value]; const fl = buildingFloors(nb); setB(e.target.value); setF(fl.includes(f) ? f : (fl.find((x) => x === '1F') || fl[0])); }}>
+          {cfg.buildings.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+        </select>
+        <button className="loc-step" aria-label="下一層（往下）" disabled={fi <= 0} onClick={() => stepFloor(-1)}>▼</button>
+        <select aria-label="樓層" className="loc-f num" value={f} onChange={(e) => setF(e.target.value)}>
+          {floors.slice().reverse().map((x) => <option key={x}>{x}</option>)}
+        </select>
+        <button className="loc-step" aria-label="上一層（往上）" disabled={fi >= floors.length - 1} onClick={() => stepFloor(1)}>▲</button>
+      </div>
 
       <div className="seg">
         <button className={kind === 'work' ? 'on' : ''} onClick={() => setKind('work')}>出工</button>
         <button className={kind === 'issue' ? 'on' : ''} onClick={() => setKind('issue')}>缺失</button>
       </div>
 
-      <div className="card pad stack">
+      <div className="card rec-card">
         {kind === 'work' && recentTrades.length > 0 && (
-          <div className="stack" style={{ gap: 8 }}>
-            <div className="label">工種（最近用過）</div>
-            <div className="row wrap">{recentTrades.map((t) => <button key={t.id} className={`chip big ${trade === t.id ? 'on' : ''}`} onClick={() => setTrade(t.id)}>{t.name}</button>)}</div>
+          <div className="hscroll" aria-label="最近用過的工種">
+            {recentTrades.map((t) => <button key={t.id} className={`chip big ${trade === t.id ? 'on' : ''}`} onClick={() => setTrade(t.id)}>{t.name}</button>)}
           </div>
         )}
-        <SelectWithAdd label={kind === 'issue' ? '指派工種' : recentTrades.length ? '全部工種' : '工種'} value={trade} onChange={setTrade} options={cfg.trades} table="trades" projectId={pid} onAdded={reload} allowEmpty={kind === 'issue'} placeholder={kind === 'issue' ? '（之後再指派）' : '請選擇'} />
-        {kind === 'work' && (
-          <div className="row between">
-            <span className="label">人數</span>
-            <div className="stepper">
-              <button aria-label="減少" onClick={() => setCount(Math.max(1, count - 1))}>−</button>
-              <input aria-label="人數" className="n" style={{ border: 'none', width: 50 }} inputMode="numeric" value={count} onChange={(e) => setCount(Math.max(0, parseInt(e.target.value || '0', 10)))} />
-              <button aria-label="增加" className="plus" onClick={() => setCount(count + 1)}>＋</button>
+        <div className={kind === 'work' ? 'rec-row' : ''}>
+          <SelectWithAdd label={kind === 'issue' ? '指派工種' : '工種'} value={trade} onChange={setTrade} options={cfg.trades} table="trades" projectId={pid} onAdded={reload} allowEmpty={kind === 'issue'} placeholder={kind === 'issue' ? '（之後再指派）' : '請選擇'} />
+          {kind === 'work' && (
+            <div className="label">人數
+              <div className="stepper sm">
+                <button aria-label="減少人數" onClick={() => setCount(Math.max(1, count - 1))}>−</button>
+                <input aria-label="人數" className="n" inputMode="numeric" value={count} onChange={(e) => setCount(Math.max(0, parseInt(e.target.value || '0', 10) || 0))} />
+                <button aria-label="增加人數" className="plus" onClick={() => setCount(count + 1)}>＋</button>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
         <label className="label">{kind === 'issue' ? '缺失內容' : '工作內容'}
           <input className="input" placeholder={kind === 'issue' ? '例如：浴室磁磚空心' : '例如：抹牆打底'} value={content} onChange={(e) => setContent(e.target.value)} />
         </label>
         {kind === 'work' && recent.length > 0 && (
-          <div className="row wrap small muted">常用：{recent.slice(0, 5).map((t) => <button key={t} className="chip" onClick={() => setContent(t)}>{t}</button>)}</div>
+          <div className="hscroll small" aria-label="常用工作內容">{recent.slice(0, 8).map((t) => <button key={t} className="chip" onClick={() => setContent(t)}>{t}</button>)}</div>
         )}
       </div>
 
-      <div className="thumbs">
-        {oldPhotos.map((p) => <img key={p.id} className="thumb" src={p.url} alt="已上傳照片" onClick={() => removeOldPhoto(p)} />)}
-        {files.map((x, i) => <img key={i} className="thumb" src={x.url} alt="新照片" onClick={() => setFiles(files.filter((_, j) => j !== i))} />)}
-        <label className="photo-add">
+      {(files.length > 0 || oldPhotos.length > 0) && (
+        <div>
+          <div className="hscroll">
+            {oldPhotos.map((p) => <img key={p.id} className="thumb sm" src={p.url} alt="已上傳照片，點一下刪除" onClick={() => removeOldPhoto(p)} />)}
+            {files.map((x, i) => <img key={i} className="thumb sm" src={x.url} alt="新照片，點一下刪除" onClick={() => setFiles(files.filter((_, j) => j !== i))} />)}
+          </div>
+          <div className="tiny muted" style={{ marginTop: 4 }}>點照片可以刪除</div>
+        </div>
+      )}
+
+      <div className="tool-row">
+        <label className="tool">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
           拍照
           <input type="file" accept="image/*" capture="environment" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
         </label>
-        <label className="photo-add">
+        <label className="tool">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 16l5-5 4 4 3-3 6 6" /></svg>
           相簿
           <input type="file" accept="image/*" multiple onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
         </label>
+        {kind === 'work' && (
+          <button className={`tool ${moveOn ? 'on' : ''}`} aria-pressed={moveOn} onClick={() => setMoveOn(!moveOn)}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 12h13" /><path d="M13 6l6 6-6 6" /></svg>
+            {moveOn ? '取消轉往' : '轉往其他位置'}
+          </button>
+        )}
       </div>
-      {(files.length > 0 || oldPhotos.length > 0) && <div className="tiny muted">點照片可以刪除</div>}
 
-      {kind === 'work' && (
-        <div className="card pad stack" style={{ gap: 10 }}>
-          <div className="row between">
-            <div className="bold">同組人員轉往其他位置</div>
-            <button className="link small" onClick={() => setMoveOn(!moveOn)}>{moveOn ? '取消' : '＋ 加上'}</button>
+      {kind === 'work' && moveOn && (
+        <div className="card pad stack" style={{ gap: 8 }}>
+          <div className="small bold">同組人員轉往</div>
+          <div className="row">
+            <select aria-label="時段" className="select grow" value={mPeriod} onChange={(e) => setMPeriod(e.target.value)}><option>上午</option><option>下午</option><option>晚上</option></select>
+            <select aria-label="棟別" className="select grow" value={mB} onChange={(e) => { setMB(e.target.value); setMF(''); }}>{cfg.buildings.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+            <select aria-label="樓層" className="select grow" value={mF} onChange={(e) => setMF(e.target.value)}><option value="">樓層</option>{mFloors.map((x) => <option key={x}>{x}</option>)}</select>
           </div>
-          {moveOn && (
-            <>
-              <div className="row">
-                <select aria-label="時段" className="select grow" value={mPeriod} onChange={(e) => setMPeriod(e.target.value)}><option>上午</option><option>下午</option><option>晚上</option></select>
-                <select aria-label="棟別" className="select grow" value={mB} onChange={(e) => { setMB(e.target.value); setMF(''); }}>{cfg.buildings.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-                <select aria-label="樓層" className="select grow" value={mF} onChange={(e) => setMF(e.target.value)}><option value="">樓層</option>{mFloors.map((x) => <option key={x}>{x}</option>)}</select>
-              </div>
-              <div className="tiny muted">人數不重複計算，日報顯示「{B[b]?.name} {f} → {mPeriod} {mF || '?'}」</div>
-            </>
-          )}
+          <div className="tiny muted">人數不重複計算，日報顯示「{B[b]?.name} {f} → {mPeriod} {mF || '?'}」</div>
         </div>
       )}
 

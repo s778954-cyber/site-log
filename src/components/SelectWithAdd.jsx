@@ -26,7 +26,7 @@ export default function SelectWithAdd({ label, value, onChange, options, table, 
 
   return (
     <div className="label">
-      <span className="row between">{label}{!adding && <button type="button" className="link" style={{ fontSize: 13, padding: 0 }} onClick={() => setAdding(true)}>＋ 新增{label}</button>}</span>
+      <span className="row between">{label}{!adding && <button type="button" className="link" style={{ fontSize: 13, padding: 0 }} onClick={() => setAdding(true)}>＋ 新增{label.replace("指派", "")}</button>}</span>
       {!adding ? (
         <select className="select" value={value || ''} onChange={(e) => onChange(e.target.value || null)}>
           <option value="" disabled={!allowEmpty}>{placeholder}</option>
