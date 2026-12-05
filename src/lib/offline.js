@@ -4,16 +4,22 @@ import { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 
 const KEY = 'pending-ops';
+const FKEY = 'failed-ops';
 let ops = null;
+let failed = null;
 let flushing = false;
 let lastError = '';
 const listeners = new Set();
 
 async function load() {
   if (ops === null) ops = (await get(KEY)) || [];
+  if (failed === null) failed = (await get(FKEY)) || [];
   return ops;
 }
-async function save() { await set(KEY, ops); listeners.forEach((fn) => fn()); }
+async function save() { await set(KEY, ops); await set(FKEY, failed); listeners.forEach((fn) => fn()); }
+
+// 網路斷掉之類的錯誤：之後再試；資料本身有問題（例如工種被刪掉）：移到「上傳失敗」，不要卡住後面的記錄
+const isNetworkError = (e) => !navigator.onLine || /fetch|network|timeout|load failed/i.test(e?.message || '') || (e?.status && e.status >= 500);
 
 export function uuid() {
   if (crypto.randomUUID) return crypto.randomUUID();
@@ -47,21 +53,27 @@ export async function flush() {
   try {
     while (ops.length) {
       const op = ops[0];
-      for (const p of op.photos) {
-        if (!p.uploaded) {
-          const { error } = await supabase.storage.from('photos').upload(p.path, p.blob, { contentType: 'image/jpeg', upsert: true });
-          if (error && !/exists/i.test(error.message)) throw error;
-          p.uploaded = true;
-          await set(KEY, ops);
+      try {
+        for (const p of op.photos) {
+          if (!p.uploaded) {
+            const { error } = await supabase.storage.from('photos').upload(p.path, p.blob, { contentType: 'image/jpeg', upsert: true });
+            if (error && !/exists/i.test(error.message)) throw error;
+            p.uploaded = true;
+            await set(KEY, ops);
+          }
         }
+        const { error } = await supabase.from(op.table).upsert(op.row);
+        if (error) throw error;
+        if (op.photos.length) {
+          const { error: e2 } = await supabase.from('photos').upsert(op.photos.map((p) => p.row));
+          if (e2) throw e2;
+        }
+        ops.shift();
+      } catch (e) {
+        if (isNetworkError(e)) throw e;
+        ops.shift();
+        failed.push({ ...op, error: e?.message || String(e) });
       }
-      const { error } = await supabase.from(op.table).upsert(op.row);
-      if (error) throw error;
-      if (op.photos.length) {
-        const { error: e2 } = await supabase.from('photos').upsert(op.photos.map((p) => p.row));
-        if (e2) throw e2;
-      }
-      ops.shift();
       await save();
     }
   } catch (e) {
@@ -73,9 +85,9 @@ export async function flush() {
 }
 
 export function usePending() {
-  const [state, setState] = useState({ count: 0, error: '' });
+  const [state, setState] = useState({ count: 0, error: '', failed: [] });
   useEffect(() => {
-    const update = async () => { await load(); setState({ count: ops.length, error: lastError }); };
+    const update = async () => { await load(); setState({ count: ops.length, error: lastError, failed: [...failed] }); };
     listeners.add(update);
     update();
     const onOnline = () => flush();
@@ -87,3 +99,16 @@ export function usePending() {
 }
 
 export function onPendingChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
+
+// 上傳失敗的記錄：重試（放回佇列）或捨棄
+export async function retryFailed(i) {
+  await load();
+  const [op] = failed.splice(i, 1);
+  if (op) { delete op.error; ops.push(op); }
+  await save(); flush();
+}
+export async function discardFailed(i) {
+  await load();
+  failed.splice(i, 1);
+  await save();
+}

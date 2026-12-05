@@ -5,6 +5,7 @@ import { byId, useProject } from '../lib/data';
 import { buildingFloors } from '../lib/floors';
 import { addDays, fmtShort, fmtTime, today } from '../lib/dates';
 import { saveLog } from '../lib/report';
+import { logRevision } from '../lib/revisions';
 import { onPendingChange, pendingRows } from '../lib/offline';
 import { MobileShell, PendingBanner } from '../components/Shell';
 
@@ -69,7 +70,7 @@ export default function Patrol() {
   const startEdit = async () => {
     if (reportLocked) {
       if (!confirm('這天的日報已經確認鎖定。開始編輯會解除日報鎖定，改完後記得用電腦重新按「確認並生成日報」。要繼續嗎？')) return;
-      try { const saved = await saveLog(pid, date, { locked: false }); setLog(saved); } catch (e) { setMsg(e.message); return; }
+      try { const saved = await saveLog(pid, date, { locked: false }); setLog(saved); logRevision(pid, date, 'unlock'); } catch (e) { setMsg(e.message); return; }
     }
     setEditing(true);
   };
@@ -161,6 +162,7 @@ export default function Patrol() {
             <span><span className="num">{rows.length}</span><small>筆</small></span>
             <span><span className="num">{total}</span><small>人</small></span>
           </div>
+          <Link className="small" style={{ alignSelf: 'flex-start', padding: '2px 2px 4px' }} to={`/p/${pid}/photos?b=${pos.b}&f=${encodeURIComponent(pos.f)}`}>看 {bName} {pos.f} 的所有照片</Link>
           {!rows.length && <div className="empty">{isToday ? '今天還沒有記錄' : '這天沒有記錄'}</div>}
           {rows.map((r) => {
             const issue = r.kind === 'issue';

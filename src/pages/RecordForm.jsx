@@ -51,6 +51,21 @@ export default function RecordForm() {
     })();
   }, [id]);
 
+  // 前一天在這一層的出工記錄，點一下就帶入（工地每天的內容很像）
+  const [prev, setPrev] = useState([]);
+  useEffect(() => {
+    if (id || kind !== 'work' || !b || !f || !navigator.onLine) { setPrev([]); return; }
+    let alive = true;
+    (async () => {
+      const { data: last } = await supabase.from('entries').select('log_date').eq('project_id', pid).eq('kind', 'work').eq('building_id', b).eq('floor', f).lt('log_date', forDate).order('log_date', { ascending: false }).limit(1);
+      const d = last?.[0]?.log_date;
+      if (!d) { if (alive) setPrev([]); return; }
+      const { data } = await supabase.from('entries').select('trade_id,headcount,content,log_date').eq('project_id', pid).eq('kind', 'work').eq('building_id', b).eq('floor', f).eq('log_date', d);
+      if (alive) setPrev(data || []);
+    })();
+    return () => { alive = false; };
+  }, [id, kind, b, f, pid, forDate]);
+
   const floors = buildingFloors(B[b]);
   const mFloors = buildingFloors(B[mB]);
   const recent = recentContents(pid);
@@ -65,6 +80,7 @@ export default function RecordForm() {
   const save = async () => {
     if (kind === 'work' && !trade) { setErr('請選擇工種'); return; }
     if (kind === 'issue' && !content.trim()) { setErr('請寫下缺失內容'); return; }
+    if (kind === 'work' && moveOn && !mF) { setErr('「轉往其他位置」還沒選樓層，請選樓層或按「取消轉往」'); return; }
     setBusy(true); setErr('');
     try {
       const rowId = orig?.id || uuid();
@@ -88,9 +104,9 @@ export default function RecordForm() {
         const path = `${pid}/${logDate}/${pidPhoto}.jpg`;
         photos.push({ id: pidPhoto, path, blob, row: { id: pidPhoto, project_id: pid, entry_id: rowId, path, log_date: logDate } });
       }
+      localStorage.setItem(`pos:${pid}`, JSON.stringify({ b, f }));
       if (kind === 'work' && trade) {
         localStorage.setItem(`last-trade:${pid}`, trade);
-        localStorage.setItem(`pos:${pid}`, JSON.stringify({ b, f }));
         const rt = [trade, ...((() => { try { return JSON.parse(localStorage.getItem(`recent-trades:${pid}`)) || []; } catch { return []; } })().filter((x) => x !== trade))].slice(0, 6);
         localStorage.setItem(`recent-trades:${pid}`, JSON.stringify(rt));
       }
@@ -148,6 +164,16 @@ export default function RecordForm() {
       </div>
 
       <div className="card rec-card">
+        {kind === 'work' && prev.length > 0 && (
+          <div className="hscroll" aria-label="前一天這層的記錄">
+            <span className="tiny muted">{fmtShort(prev[0].log_date)}這層</span>
+            {prev.map((x, i) => {
+              const t = cfg.trades.find((y) => y.id === x.trade_id);
+              const on = trade === x.trade_id && count === x.headcount && content === (x.content || '');
+              return <button key={i} className={`chip ${on ? 'on' : ''}`} onClick={() => { setTrade(x.trade_id); setCount(x.headcount || 1); setContent(x.content || ''); }}>{t?.name || '—'} {x.headcount} 人{x.content ? `，${x.content}` : ''}</button>;
+            })}
+          </div>
+        )}
         {kind === 'work' && recentTrades.length > 0 && (
           <div className="hscroll" aria-label="最近用過的工種">
             {recentTrades.map((t) => <button key={t.id} className={`chip big ${trade === t.id ? 'on' : ''}`} onClick={() => setTrade(t.id)}>{t.name}</button>)}

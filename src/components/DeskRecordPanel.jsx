@@ -42,6 +42,7 @@ export default function DeskRecordPanel({ date, entry, onClose, onSaved }) {
     if (!v.b || !v.f) { setErr('請選棟別和樓層'); return; }
     if (v.kind === 'work' && !v.trade) { setErr('請選工種'); return; }
     if (v.kind === 'issue' && !v.content.trim()) { setErr('請寫下缺失內容'); return; }
+    if (v.kind === 'work' && v.moveOn && !v.mF) { setErr('「轉往其他位置」還沒選樓層，請選樓層或取消勾選'); return; }
     setBusy(true); setErr('');
     try {
       const id = entry?.id || uuid();

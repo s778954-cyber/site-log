@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { useProject } from '../lib/data';
 import { DEFAULT_SPECS, KINDS } from '../lib/units';
 
 const UNIT_SUGGEST = ['包', '桶', '支', '噸', '個', '卷', '片', 'm²'];
@@ -15,6 +16,8 @@ export default function MaterialForm({ pid, mat, initialName = '', onDone, onCan
   const [specs, setSpecs] = useState(() => (mat?.specs || DEFAULT_SPECS).split(',').filter(Boolean));
   const [newSpec, setNewSpec] = useState('');
   const [safety, setSafety] = useState(mat?.safety_stock ?? '');
+  const [tradeId, setTradeId] = useState(mat?.trade_id || '');
+  const { cfg } = useProject() || {};
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -27,7 +30,8 @@ export default function MaterialForm({ pid, mat, initialName = '', onDone, onCan
       sub_unit: kind === 'pack' ? (sub || '片') : null,
       per_unit: kind === 'pack' ? Number(per) : null,
       specs: kind === 'concrete' ? specs.join(',') : null,
-      safety_stock: kind === 'concrete' || safety === '' ? null : Number(safety)
+      safety_stock: kind === 'concrete' || safety === '' ? null : Number(safety),
+      trade_id: tradeId || null
     };
     setBusy(true); setErr('');
     const q = mat ? supabase.from('materials').update(row).eq('id', mat.id).select().single() : supabase.from('materials').insert({ ...row, project_id: pid }).select().single();
@@ -106,6 +110,15 @@ export default function MaterialForm({ pid, mat, initialName = '', onDone, onCan
         <div style={inline} className="small">剩下少於
           <input aria-label="安全庫存" className="input sm" style={{ width: 80 }} inputMode="decimal" value={safety} onChange={(e) => setSafety(e.target.value.replace(/[^\d.]/g, ''))} />
           {kind === 'pack' ? packUnit : unit} 時提醒叫料<span className="muted">（選填）</span>
+        </div>
+      )}
+
+      {kind !== 'concrete' && cfg?.trades?.length > 0 && (
+        <div style={inline} className="small">主要使用工種
+          <select aria-label="主要使用工種" className="select sm" style={{ width: 130 }} value={tradeId} onChange={(e) => setTradeId(e.target.value)}>
+            <option value="">不指定</option>{cfg.trades.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+          <span className="muted">（選填，週報用來算每人用量）</span>
         </div>
       )}
 

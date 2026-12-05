@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { BackupCard, CompanyCard, LocationCard } from '../components/SettingsExtra';
 import QRCode from 'qrcode';
 import { supabase } from '../lib/supabase';
 import { useProject } from '../lib/data';
@@ -423,7 +424,7 @@ export default function Settings() {
   const { cfg, reload } = useProject();
   const canEdit = cfg.role !== 'viewer';
   const p = cfg.project;
-  const save = async (patch) => { const { error } = await supabase.from('projects').update(patch).eq('id', p.id); if (error) alert(error.message); reload(); };
+  const save = async (patch) => { const { error } = await supabase.from('projects').update(patch).eq('id', p.id); if (error) alert(error.message); await reload(); };
   const sortBy = (list) => list.slice().sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
   return (
     <DeskPage sub="案場設定" title={p.name}>
@@ -432,6 +433,10 @@ export default function Settings() {
         <label className="label">開工日<input className="input" type="date" disabled={!canEdit} defaultValue={p.start_date || ''} onBlur={(e) => save({ start_date: e.target.value || null })} /></label>
         <label className="label">預計完工日<input className="input" type="date" disabled={!canEdit} defaultValue={p.end_date || ''} onBlur={(e) => save({ end_date: e.target.value || null })} /></label>
       </section>
+      <div className="pair">
+        <CompanyCard canEdit={canEdit} save={save} />
+        <LocationCard canEdit={canEdit} save={save} />
+      </div>
       <Buildings canEdit={canEdit} />
       <Stages canEdit={canEdit} />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 20, alignItems: 'stretch' }}>
@@ -440,6 +445,7 @@ export default function Settings() {
       </div>
       <MaterialList items={cfg.materials} canEdit={canEdit} />
       <Members isOwner={cfg.role === 'owner'} />
+      <BackupCard />
       {cfg.role === 'owner' && <DeleteProject project={p} />}
     </DeskPage>
   );

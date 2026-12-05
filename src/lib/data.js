@@ -12,6 +12,12 @@ export function useProjectConfig(pid) {
     try { return JSON.parse(localStorage.getItem(cacheKey(pid))) || null; } catch { return null; }
   });
   const [error, setError] = useState('');
+  // 換案場時，先換成新案場的快取，不要短暫顯示上一個案場的棟別、工種
+  const [cfgPid, setCfgPid] = useState(pid);
+  if (cfgPid !== pid) {
+    setCfgPid(pid);
+    try { setCfg(JSON.parse(localStorage.getItem(cacheKey(pid))) || null); } catch { setCfg(null); }
+  }
 
   const reload = useCallback(async () => {
     if (!navigator.onLine) return;

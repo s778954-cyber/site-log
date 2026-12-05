@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { byId, useProject } from '../lib/data';
 import { buildingFloors } from '../lib/floors';
-import { fmtShort, fmtTime, today } from '../lib/dates';
+import { addDays, fmtShort, fmtTime, today } from '../lib/dates';
 import { compressPhoto } from '../lib/photo';
 import { onPendingChange, pendingRows, saveOffline, uuid } from '../lib/offline';
 import { fmtQty, specList, stockAt, unitHint } from '../lib/units';
@@ -16,7 +16,8 @@ const num = (v) => v.replace(/[^\d.]/g, '');
 
 export default function MaterialIn() {
   const { pid, cfg, reload } = useProject();
-  const date = today();
+  const [date, setDate] = useState(today());
+  const isToday = date === today();
   const M = byId(cfg.materials); const V = byId(cfg.vendors); const B = byId(cfg.buildings);
   const [tab, setTab] = useState('in');
   const [mat, setMat] = useState('');
@@ -94,8 +95,16 @@ export default function MaterialIn() {
   const unitLabel = !m ? '' : m.kind === 'concrete' ? '米' : m.kind === 'pack' && inPieces ? m.sub_unit : m.unit;
 
   return (
-    <MobileShell title="材料" sub={`${fmtShort(date)} ・ ${cfg.project.name}`}>
+    <MobileShell title="材料" sub={cfg.project.name}>
       <PendingBanner />
+      <div className="daybar">
+        <button className="btn" aria-label="前一天" onClick={() => setDate(addDays(date, -1))}>‹</button>
+        <label className="d">{isToday ? `今天 ${fmtShort(date)}` : `補登 ${fmtShort(date)}`}
+          <input type="date" aria-label="選擇日期" value={date} max={today()} onChange={(e) => e.target.value && e.target.value <= today() && setDate(e.target.value)} />
+        </label>
+        <button className="btn" aria-label="後一天" disabled={isToday} onClick={() => setDate(addDays(date, 1))}>›</button>
+        {!isToday && <button className="btn" style={{ width: 'auto', padding: '0 12px', fontSize: 14 }} onClick={() => setDate(today())}>今天</button>}
+      </div>
       <div className="seg">
         <button className={tab === 'in' ? 'on' : ''} onClick={() => { setTab('in'); setMsg(''); }}>進場</button>
         <button className={tab === 'use' ? 'on' : ''} onClick={() => { setTab('use'); setMsg(''); }}>使用</button>
@@ -156,17 +165,17 @@ export default function MaterialIn() {
         )}
       </div>
       {msg && <div className={msg === '已儲存' ? 'banner' : 'error'}>{msg}</div>}
-      <button className="btn primary big" disabled={busy || (tab === 'use' && m?.kind === 'concrete')} onClick={save}>{tab === 'in' ? '儲存進場記錄' : '儲存使用記錄'}</button>
+      <button className="btn primary big" disabled={busy || (tab === 'use' && m?.kind === 'concrete')} onClick={save}>{tab === 'in' ? '儲存進場記錄' : '儲存使用記錄'}{isToday ? '' : `（${fmtShort(date)}）`}</button>
 
       <div className="row between" style={{ padding: '4px 4px 0' }}>
-        <div className="bold">今日材料記錄</div><div className="small muted">{rows.length} 筆</div>
+        <div className="bold">{isToday ? '今日材料記錄' : `${fmtShort(date)} 材料記錄`}</div><div className="small muted">{rows.length} 筆</div>
       </div>
-      {!rows.length && <div className="empty">今天還沒有材料記錄</div>}
+      {!rows.length && <div className="empty">{isToday ? '今天還沒有材料記錄' : '這天沒有材料記錄'}</div>}
       {rows.map((r) => {
         const mm = M[r.material_id];
         const sub = r._t === 'in'
-          ? [V[r.vendor_id]?.name, r.location].filter(Boolean).join(' ・ ')
-          : [r.building_id && `${B[r.building_id]?.name || ''} ${r.floor || ''}`, r.note].filter(Boolean).join(' ・ ');
+          ? [V[r.vendor_id]?.name, r.location].filter(Boolean).join('，')
+          : [r.building_id && `${B[r.building_id]?.name || ''} ${r.floor || ''}`, r.note].filter(Boolean).join('，');
         return (
           <div key={r._t + r.id} className="entry" style={{ cursor: 'default' }}>
             <span className={`tag ${r._t === 'in' ? 'green' : 'amber'}`}>{r._t === 'in' ? '進場' : '使用'}</span>

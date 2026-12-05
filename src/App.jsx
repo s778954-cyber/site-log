@@ -18,6 +18,8 @@ import Progress from './pages/Progress';
 import Settings from './pages/Settings';
 import Admin from './pages/Admin';
 import Join from './pages/Join';
+import Photos from './pages/Photos';
+import More from './pages/More';
 
 function ProjectLayout() {
   const { pid } = useParams();
@@ -92,6 +94,8 @@ export default function App() {
             <Route path="progress" element={<Progress />} />
             <Route path="settings" element={<Settings />} />
             <Route path="admin" element={<Admin />} />
+            <Route path="photos" element={<Photos />} />
+            <Route path="more" element={<More />} />
           </Route>
           <Route path="*" element={<Projects autoOpen />} />
         </Routes>

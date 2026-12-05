@@ -3,12 +3,15 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { signedUrls, supabase } from '../lib/supabase';
 import { byId, useProject } from '../lib/data';
 import { addDays, fmtShort, today, weekRange } from '../lib/dates';
-import { downloadWord, headcountByTrade, progressStats, sumObj } from '../lib/report';
+import { headcountByTrade, progressStats, sumObj } from '../lib/report';
+import { RESULT } from '../components/InspectionsCard';
+import ReportHead from '../components/ReportHead';
+import WordButton from '../components/WordButton';
 import { fmtQty, stockAt } from '../lib/units';
 
 async function loadWeek(pid, start, end) {
   const prevStart = addDays(start, -7); const prevEnd = addDays(start, -1);
-  const [e, pe, l, pl, ins, sc, iss, pr, ph, us] = await Promise.all([
+  const [e, pe, l, pl, ins, sc, iss, pr, ph, us, insp] = await Promise.all([
     supabase.from('entries').select('*').eq('project_id', pid).gte('log_date', start).lte('log_date', end),
     supabase.from('entries').select('log_date,kind,trade_id,headcount').eq('project_id', pid).gte('log_date', prevStart).lte('log_date', prevEnd),
     supabase.from('daily_logs').select('*').eq('project_id', pid).gte('log_date', start).lte('log_date', end),
@@ -18,13 +21,15 @@ async function loadWeek(pid, start, end) {
     supabase.from('entries').select('*').eq('project_id', pid).eq('kind', 'issue'),
     supabase.from('progress').select('*').eq('project_id', pid),
     supabase.from('photos').select('*').eq('project_id', pid).eq('in_report', true).not('entry_id', 'is', null).gte('log_date', start).lte('log_date', end).order('created_at', { ascending: false }).limit(8),
-    supabase.from('material_uses').select('*').eq('project_id', pid).lte('log_date', end)
+    supabase.from('material_uses').select('*').eq('project_id', pid).lte('log_date', end),
+    supabase.from('inspections').select('*').eq('project_id', pid).gte('log_date', start).lte('log_date', end).order('log_date')
   ]);
   const urls = await signedUrls((ph.data || []).map((p) => p.path));
   return {
     entries: e.data || [], prevEntries: pe.data || [], logs: l.data || [], prevLogs: pl.data || [],
     ins: ins.data || [], uses: us.data || [], counts: sc.data || [], issues: iss.data || [], progress: pr.data || [],
-    photos: (ph.data || []).map((p) => ({ ...p, url: urls[p.path] }))
+    photos: (ph.data || []).map((p) => ({ ...p, url: urls[p.path] })),
+    insp: insp.data || []
   };
 }
 
@@ -36,7 +41,7 @@ function tradeDays(entries, logs, trades) {
   const total = {}; let days = 0;
   Object.keys(byDate).forEach((d) => {
     const log = logs.find((l) => l.log_date === d);
-    const hc = log?.headcount && Object.keys(log.headcount).length ? log.headcount : headcountByTrade(byDate[d], trades);
+    const hc = log?.locked && log?.headcount && Object.keys(log.headcount).length ? log.headcount : { ...headcountByTrade(byDate[d], trades), ...(log?.headcount_manual || {}) };
     if (sumObj(hc) > 0) days += 1;
     Object.entries(hc).forEach(([k, v]) => { total[k] = (total[k] || 0) + (Number(v) || 0); });
   });
@@ -58,6 +63,23 @@ export default function WeeklyReport() {
   if (!w) return <div className="spinner">讀取中…</div>;
 
   const { total, days } = tradeDays(w.entries, w.logs, cfg.trades);
+  const NUMS = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+  let secNo = 0;
+  const no = () => NUMS[secNo++];
+  const equip = {};
+  w.logs.forEach((l) => (Array.isArray(l.equipment) ? l.equipment : []).forEach((x) => { equip[x.name] = (equip[x.name] || 0) + (Number(x.count) || 0); }));
+  const equipList = Object.entries(equip).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  // 本週最後一份日報的「明日待辦」也放進下週重點
+  const lastTodo = [...w.logs].sort((a, b) => b.log_date.localeCompare(a.log_date)).find((l) => l.todo?.trim())?.todo || '';
+  const todoLines = lastTodo.split('\n').map((t) => t.trim().replace(/^\s*(?:[-•・*]|\d+[.、)）])\s*/, '')).filter(Boolean);
+  // 人均用量：只用「主要使用工種」的人日去算（在物料設定裡指定），沒指定就不算，避免把不相關的工種也算進去
+  const perDay = (m) => {
+    const tn = T[m.trade_id]?.name;
+    const d = tn ? total[tn] : 0;
+    if (!m.used || !tn) return '—';
+    if (!d) return `${tn}本週沒有出工`;
+    return `${(m.used / d).toFixed(1)} ${m.unit}／${tn}人日`;
+  };
   const prev = tradeDays(w.prevEntries, w.prevLogs, cfg.trades);
   const manDays = sumObj(total); const prevManDays = sumObj(prev.total);
   const tradeList = Object.entries(total).filter(([, v]) => v).sort((a, b) => b[1] - a[1]);
@@ -105,6 +127,8 @@ export default function WeeklyReport() {
   const lowB = cfg.buildings.filter((b) => prog.perBuilding[b.id] < 100).sort((a, b) => prog.perBuilding[a.id] - prog.perBuilding[b.id])[0];
   if (lowB) next.push(`${lowB.name}進度 ${prog.perBuilding[lowB.id]}% 為各棟最低，留意人力安排`);
   lowMats.forEach((m) => next.push(`${m.name}叫料（目前約 ${m.sEnd} ${m.unit}）`));
+  todoLines.forEach((t) => next.push(t));
+  w.insp.filter((x) => x.result === 'pending' && x.due_date).forEach((x) => next.push(`${fmtShort(x.due_date)} 追蹤「${x.item}」結果`));
 
   const copyData = async () => {
     const text = [`以下是工地週報資料，請幫我整理成通順的週報摘要（繁體中文）：`, `期間：${start} ~ ${end}`, ...lines,
@@ -118,20 +142,17 @@ export default function WeeklyReport() {
       <div className="report-bar no-print">
         <Link className="btn" to={`/p/${pid}/daily`}>‹ 回日誌</Link>
         <button className="btn" onClick={() => nav(`/p/${pid}/weekly/${addDays(start, -7)}`)}>‹ 上一週</button>
-        <button className="btn" onClick={() => nav(`/p/${pid}/weekly/${addDays(start, 7)}`)}>下一週 ›</button>
+        <button className="btn" disabled={addDays(start, 7) > today()} onClick={() => nav(`/p/${pid}/weekly/${addDays(start, 7)}`)}>下一週 ›</button>
         <button className="btn primary" onClick={() => window.print()}>列印／存成 PDF</button>
-        <button className="btn" onClick={() => downloadWord(ref.current, `施工週報_${start}.doc`)}>下載 Word</button>
+        <WordButton target={ref} filename={`施工週報_${start}.doc`} />
         <button className="btn" onClick={copyData}>{copied ? '已複製' : '複製本週資料'}</button>
       </div>
       <div className="report" ref={ref}>
-        <div className="r-head">
-          <div><div className="small muted">{cfg.project.name}</div><div className="r-title">施工週報</div></div>
-          <div className="small muted" style={{ textAlign: 'right', lineHeight: 1.6 }}>{start.replace(/-/g, '/')} – {fmtShort(end)}<br />出工 {days} 天 ・ 雨天 {rainDays} 天</div>
-        </div>
+        <ReportHead title="施工週報" right={<>{start.replace(/-/g, '/')} – {fmtShort(end)}<br />出工 {days} 天，雨天 {rainDays} 天</>} />
 
         <div className="summary"><div className="small bold" style={{ color: 'var(--navy)', marginBottom: 4 }}>本週摘要（自動產生）</div>{lines.join('')}</div>
 
-        <div className="kpis" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+        <div className="kpis r-kpis">
           <div className="kpi"><div className="tiny muted">本週人日</div><div className="v">{manDays}</div><div className="tiny muted">上週 {prevManDays}</div></div>
           <div className="kpi"><div className="tiny muted">整體進度</div><div className="v">{prog.total}%</div><div className="tiny muted">{stageName}</div></div>
           <div className="kpi"><div className="tiny muted">缺失 新增／改善</div><div className="v">{newIssues.length} ／ {fixed.length}</div></div>
@@ -139,35 +160,36 @@ export default function WeeklyReport() {
         </div>
 
         <section>
-          <h3>一、人力（人日，依工種）</h3>
+          <h3>{no()}、人力（人日，依工種）</h3>
           {!tradeList.length && <div className="muted">本週沒有出工記錄</div>}
           <div style={{ display: 'grid', gridTemplateColumns: '70px 1fr 44px', gap: '8px 10px', alignItems: 'center' }}>
             {tradeList.map(([k, v]) => [<span key={k + 'a'}>{k}</span>, <div key={k + 'b'} className="bar" style={{ width: `${(v / maxT) * 100}%` }} />, <b key={k + 'c'}>{v}</b>])}
           </div>
+          {equipList.length > 0 && <div style={{ marginTop: 10 }}><span className="bold">機具（台日）：</span>{equipList.map(([k, v]) => `${k} ${v}`).join('、')}</div>}
         </section>
 
         <section>
-          <h3>二、各棟進度（{stageName}）</h3>
+          <h3>{no()}、各棟進度（{stageName}）</h3>
           <table className="t"><thead><tr>{cfg.buildings.map((b) => <th key={b.id}>{b.name}</th>)}</tr></thead>
             <tbody><tr>{cfg.buildings.map((b) => <td key={b.id}><b>{prog.perBuilding[b.id]}%</b></td>)}</tr></tbody></table>
         </section>
 
         <section>
-          <h3>三、物料（進場／使用／庫存）</h3>
+          <h3>{no()}、物料（進場／使用／庫存）</h3>
           {!mats.length ? <div className="muted">本週沒有物料記錄。</div> : (
             <table className="t"><thead><tr><th>材料</th><th>本週進場</th><th>本週使用</th><th>目前庫存</th><th>備註</th></tr></thead>
               <tbody>{mats.map((m) => {
                 return (
                   <tr key={m.id}><td>{m.name}</td><td>{fmtQty(m.inW, m)}</td><td>{m.used ? fmtQty(m.used, m) : '—'}</td>
                     <td><b style={m.low ? { color: 'var(--red)' } : null}>{m.sEnd !== null ? fmtQty(m.sEnd, m) : '—'}</b></td>
-                    <td>{m.kind === 'concrete' ? Object.entries(m.specs).map(([k, v]) => `${k}磅 ${v}米`).join('、') : m.used && manDays ? `${(m.used / manDays).toFixed(1)} ${m.unit}／人日` : '—'}</td></tr>
+                    <td>{m.kind === 'concrete' ? Object.entries(m.specs).map(([k, v]) => `${k}磅 ${v}米`).join('、') : perDay(m)}</td></tr>
                 );
               })}</tbody></table>
           )}
         </section>
 
         <section>
-          <h3>四、未改善缺失</h3>
+          <h3>{no()}、未改善缺失</h3>
           {!open.length ? <div className="muted">沒有未改善的缺失</div> : (
             <table className="t"><thead><tr><th style={{ width: 120 }}>位置</th><th>內容</th><th style={{ width: 80 }}>指派</th><th style={{ width: 90 }}>發現日</th></tr></thead>
               <tbody>{open.slice(0, 15).map((i) => <tr key={i.id}><td>{B[i.building_id]?.name} {i.floor}</td><td>{i.content}</td><td>{T[i.trade_id]?.name || '—'}</td><td>{fmtShort(i.log_date)}</td></tr>)}</tbody></table>
@@ -175,9 +197,18 @@ export default function WeeklyReport() {
           {open.length > 15 && <div className="tiny muted" style={{ marginTop: 6 }}>…另有 {open.length - 15} 項，請見「缺失追蹤」</div>}
         </section>
 
+        {w.insp.length > 0 && (
+          <section>
+            <h3>{no()}、查驗／試驗</h3>
+            <table className="t"><thead><tr><th style={{ width: 80 }}>日期</th><th>項目</th><th style={{ width: 100 }}>位置</th><th>數值</th><th style={{ width: 70 }}>結果</th></tr></thead>
+              <tbody>{w.insp.map((x) => <tr key={x.id}><td>{fmtShort(x.log_date)}</td><td>{x.kind === 'test' ? '試驗：' : '查驗：'}{x.item}</td><td>{x.building_id ? `${B[x.building_id]?.name || ''} ${x.floor || ''}` : '—'}</td><td>{x.value || '—'}</td><td style={{ color: x.result === 'pass' ? '#166534' : x.result === 'fail' ? 'var(--red)' : 'var(--yellow-ink)', fontWeight: 500 }}>{RESULT[x.result]}</td></tr>)}</tbody>
+            </table>
+          </section>
+        )}
+
         {w.photos.length > 0 && (
           <section>
-            <h3>五、重點照片</h3>
+            <h3>{no()}、重點照片</h3>
             <div className="r-photos" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
               {w.photos.map((p) => { const e = w.entries.find((x) => x.id === p.entry_id); return (
                 <figure key={p.id} style={{ margin: 0 }}><img src={p.url} alt="" style={{ height: 100 }} /><figcaption className="tiny muted">{e ? `${B[e.building_id]?.name} ${e.floor} ${e.content || ''}` : ''}</figcaption></figure>
@@ -187,7 +218,7 @@ export default function WeeklyReport() {
         )}
 
         <section>
-          <h3>六、下週重點（系統建議，可在 Word 修改）</h3>
+          <h3>{no()}、下週重點（系統建議，可在 Word 修改）</h3>
           {!next.length ? <div className="muted">無</div> : <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9 }}>{next.map((n) => <li key={n}>{n}</li>)}</ol>}
         </section>
 

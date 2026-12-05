@@ -65,15 +65,49 @@ export function progressStats(cfg, rows, stageId) {
   return { stageId: stage, tasks, status, total: tot ? Math.round((got / tot) * 100) : 0, perBuilding };
 }
 
-// 下載 Word：把報表的 HTML 存成 .doc，Word 可以直接打開
-export function downloadWord(el, filename) {
+// 下載 Word：照片直接包進檔案裡（MHTML 格式），之後打開、轉寄給別人照片都還在
+async function toBase64(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('照片下載失敗');
+  const blob = await res.blob();
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  return { type: blob.type || 'image/jpeg', data: btoa(bin) };
+}
+const b64utf8 = (str) => btoa(unescape(encodeURIComponent(str)));
+const wrap76 = (s) => s.replace(/.{1,76}/g, '$&\r\n');
+
+export async function downloadWord(el, filename) {
+  const clone = el.cloneNode(true);
+  const imgs = Array.from(clone.querySelectorAll('img'));
+  const parts = [];
+  for (let i = 0; i < imgs.length; i++) {
+    const src = imgs[i].getAttribute('src');
+    if (!src) { imgs[i].remove(); continue; }
+    try {
+      const { type, data } = await toBase64(src);
+      const ext = type.includes('png') ? 'png' : 'jpg';
+      const loc = `file:///C:/site-log/img${i}.${ext}`;
+      imgs[i].setAttribute('src', loc);
+      imgs[i].setAttribute('width', imgs[i].closest('.r-photos') ? '200' : (imgs[i].getAttribute('width') || '120'));
+      imgs[i].removeAttribute('style');
+      parts.push({ loc, type, data });
+    } catch { imgs[i].remove(); }
+  }
   const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>
-    body{font-family:"Microsoft JhengHei",sans-serif;font-size:11pt;color:#0F172A}
-    table{border-collapse:collapse;width:100%} td,th{border:1px solid #CBD5E1;padding:4pt 6pt;text-align:left}
-    th{background:#F1F5F9} h3{color:#1E3A5F;font-size:13pt} img{width:180px;height:auto}
-  </style></head><body>${el.innerHTML}</body></html>`;
-  const blob = new Blob(['﻿', html], { type: 'application/msword' });
+    body{font-family:"Microsoft JhengHei",sans-serif;font-size:11pt;color:#1F2A2E}
+    table{border-collapse:collapse;width:100%} td,th{border:1px solid #CDD0CA;padding:4pt 6pt;text-align:left;vertical-align:top}
+    th{background:#EEEFEB} h3{color:#1F2A2E;font-size:13pt;border-left:4pt solid #F2B705;padding-left:6pt}
+    .r-photos{display:block} figure{display:inline-block;margin:0 8pt 8pt 0;width:200px;vertical-align:top}
+  </style></head><body>${clone.innerHTML}</body></html>`;
+  const B = '----=_SiteLog_' + Date.now();
+  let mht = `MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary="${B}"; type="text/html"\r\n\r\n`;
+  mht += `--${B}\r\nContent-Type: text/html; charset="utf-8"\r\nContent-Transfer-Encoding: base64\r\nContent-Location: file:///C:/site-log/report.htm\r\n\r\n${wrap76(b64utf8(html))}\r\n`;
+  parts.forEach((p) => { mht += `--${B}\r\nContent-Type: ${p.type}\r\nContent-Transfer-Encoding: base64\r\nContent-Location: ${p.loc}\r\n\r\n${wrap76(p.data)}\r\n`; });
+  mht += `--${B}--\r\n`;
+  const blob = new Blob([mht], { type: 'application/msword' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = filename; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
