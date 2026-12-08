@@ -20,6 +20,7 @@ import Admin from './pages/Admin';
 import Join from './pages/Join';
 import Photos from './pages/Photos';
 import More from './pages/More';
+import IssuesPrint from './pages/IssuesPrint';
 
 function ProjectLayout() {
   const { pid } = useParams();
@@ -96,6 +97,7 @@ export default function App() {
             <Route path="admin" element={<Admin />} />
             <Route path="photos" element={<Photos />} />
             <Route path="more" element={<More />} />
+            <Route path="issues/print" element={<IssuesPrint />} />
           </Route>
           <Route path="*" element={<Projects autoOpen />} />
         </Routes>

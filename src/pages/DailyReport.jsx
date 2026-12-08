@@ -115,7 +115,7 @@ export default function DailyReport() {
           <h3>{no()}、缺失</h3>
           <table className="t"><thead><tr><th style={{ width: 110 }}>位置</th><th>內容</th><th style={{ width: 80 }}>指派</th><th style={{ width: 70 }}>狀態</th></tr></thead>
             <tbody>
-              {issues.map((e) => <tr key={e.id}><td>{loc(e)}</td><td>{e.content}</td><td>{T[e.trade_id]?.name || '—'}</td><td style={{ color: e.issue_status === 'done' ? '#166534' : 'var(--red)', fontWeight: 500 }}>{e.issue_status === 'done' ? '已改善' : e.issue_status === 'fixing' ? '改善中' : '未處理'}</td></tr>)}
+              {issues.map((e) => <tr key={e.id}><td>{loc(e)}{e.unit ? `-${e.unit}` : ''}</td><td>{e.content}</td><td>{T[e.trade_id]?.name || '—'}</td><td style={{ color: e.issue_status === 'done' ? '#166534' : 'var(--red)', fontWeight: 500 }}>{e.issue_status === 'done' ? '已改善' : e.issue_status === 'fixing' ? '改善中' : '未處理'}</td></tr>)}
               {!issues.length && <tr><td colSpan={4} className="muted">今日無新增缺失</td></tr>}
             </tbody></table>
         </section>

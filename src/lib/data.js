@@ -63,3 +63,17 @@ export function pushRecent(pid, text) {
   const list = [text, ...recentContents(pid).filter((t) => t !== text)].slice(0, 8);
   localStorage.setItem(`recent:${pid}`, JSON.stringify(list));
 }
+
+// 缺失位置文字：「C 棟 3F-1」（有戶號才加 -戶號）
+export function issueLoc(e, B) {
+  const base = `${B[e.building_id]?.name || ''} ${e.floor || ''}`.trim();
+  return e.unit ? `${base}-${e.unit}` : base;
+}
+
+// 搜尋用：同時比對「C 棟 3F-1」和現場常寫的「C3-1」
+export function issueSearchText(e, B, T) {
+  const bn = (B[e.building_id]?.name || '').replace(/棟|\s/g, '');
+  const fl = (e.floor || '').replace(/F$/i, '');
+  const short = `${bn}${fl}${e.unit ? `-${e.unit}` : ''}`;
+  return `${issueLoc(e, B)} ${short} ${e.content || ''} ${T[e.trade_id]?.name || ''}`.toLowerCase();
+}

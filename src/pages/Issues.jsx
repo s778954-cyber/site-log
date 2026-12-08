@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import Modal from '../components/Modal';
 import { signedUrls, supabase } from '../lib/supabase';
-import { byId, useProject } from '../lib/data';
+import { byId, issueLoc, issueSearchText, useProject } from '../lib/data';
 import { fmtShort, today } from '../lib/dates';
 import { compressPhoto } from '../lib/photo';
 import { uuid } from '../lib/offline';
@@ -13,8 +15,20 @@ export default function Issues() {
   const B = byId(cfg.buildings);
   const [list, setList] = useState(null);
   const [photos, setPhotos] = useState({});
-  const [filter, setFilter] = useState('active');
-  const [fb, setFb] = useState('');
+  // 篩選條件放在網址上，重新整理或從列印頁回來都還在
+  const [sp, setSp] = useSearchParams();
+  const filter = sp.get('s') || 'active';
+  const fb = sp.get('b') || '';
+  const ft = sp.get('t') || '';
+  const from = sp.get('from') || '';
+  const to = sp.get('to') || '';
+  const q = sp.get('q') || '';
+  const setQ = (patch) => { const n = new URLSearchParams(sp); Object.entries(patch).forEach(([k, v]) => (v ? n.set(k, v) : n.delete(k))); setSp(n, { replace: true }); };
+  const setFilter = (v) => setQ({ s: v === 'active' ? '' : v });
+  const [printOpen, setPrintOpen] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const nav = useNavigate();
+  const T = byId(cfg.trades);
   const [err, setErr] = useState('');
   const [uploading, setUploading] = useState('');
   const [note, setNote] = useState('');
@@ -60,13 +74,45 @@ export default function Issues() {
     setUploading('');
   };
 
-  const shown = (list || []).filter((i) => (filter === 'all' || (filter === 'active' ? i.issue_status !== 'done' : i.issue_status === filter)) && (!fb || i.building_id === fb));
-  const count = (s) => (list || []).filter((i) => i.issue_status === s).length;
+  // 先套用工種、棟別、日期、關鍵字，再依狀態分頁
+  const kw = q.trim().toLowerCase();
+  const base = (list || []).filter((i) =>
+    (!fb || i.building_id === fb) &&
+    (!ft || (ft === 'none' ? !i.trade_id : i.trade_id === ft)) &&
+    (!from || i.log_date >= from) && (!to || i.log_date <= to) &&
+    (!kw || issueSearchText(i, B, T).includes(kw.replace(/\s/g, '')) || issueSearchText(i, B, T).includes(kw)));
+  const shown = base.filter((i) => filter === 'all' || (filter === 'active' ? i.issue_status !== 'done' : i.issue_status === filter));
+  const count = (st) => base.filter((i) => (i.issue_status || 'open') === st).length;
+  const filtered = !!(fb || ft || from || to || kw);
 
   return (
-    <DeskPage sub="缺失追蹤" title="缺失追蹤" actions={<>
-      <select aria-label="篩選棟別" className="select sm" style={{ width: 120 }} value={fb} onChange={(e) => setFb(e.target.value)}><option value="">全部棟別</option>{cfg.buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
-    </>}>
+    <DeskPage sub="缺失追蹤" title="缺失追蹤" actions={<button className="btn sm primary" disabled={!list?.length} onClick={() => setPrintOpen(true)}>列印缺失單</button>}>
+      {mobile && (
+        <button className="btn sm" style={{ alignSelf: 'flex-start' }} aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
+          篩選{[ft, fb, from || to, kw].filter(Boolean).length ? `（${[ft, fb, from || to, kw].filter(Boolean).length} 個條件）` : ''} {showFilters ? '▴' : '▾'}
+        </button>
+      )}
+      {(!mobile || showFilters) && <div className="card pad issue-filters">
+        <label className="label">工種
+          <select className="select sm" value={ft} onChange={(e) => setQ({ t: e.target.value })}>
+            <option value="">全部工種</option>{cfg.trades.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}<option value="none">未指派</option>
+          </select>
+        </label>
+        <label className="label">棟別
+          <select className="select sm" value={fb} onChange={(e) => setQ({ b: e.target.value })}><option value="">全部棟別</option>{cfg.buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
+        </label>
+        <div className="label">發現日期
+          <div className="row" style={{ gap: 6 }}>
+            <input aria-label="開始日期" className="input sm" type="date" value={from} max={to || today()} onChange={(e) => setQ({ from: e.target.value })} />
+            <span className="muted">～</span>
+            <input aria-label="結束日期" className="input sm" type="date" value={to} min={from || undefined} max={today()} onChange={(e) => setQ({ to: e.target.value })} />
+          </div>
+        </div>
+        <label className="label grow">搜尋
+          <input className="input sm" type="search" placeholder="戶號、內容，例如 C3-1、油漆" value={q} onChange={(e) => setQ({ q: e.target.value })} />
+        </label>
+        {filtered && <button className="link small" style={{ alignSelf: 'flex-end', paddingBottom: 10 }} onClick={() => setQ({ t: '', b: '', from: '', to: '', q: '' })}>清除篩選</button>}
+      </div>}
       {err && <div className="error">{err}</div>}
       {note && <div className="banner" role="status">{note}</div>}
       <div className="kpis">
@@ -90,7 +136,7 @@ export default function Issues() {
               <div key={i.id} className="card pad stack" style={{ gap: 10 }}>
                 <div className="row between" style={{ alignItems: 'flex-start' }}>
                   <div className="grow">
-                    <div className="loc-cell"><small>{B[i.building_id]?.name}</small>{i.floor}<small style={{ marginLeft: 8 }}>{fmtShort(i.log_date)} 發現</small></div>
+                    <div className="loc-cell"><small>{B[i.building_id]?.name}</small>{i.floor}{i.unit ? `-${i.unit}` : ''}<small style={{ marginLeft: 8 }}>{fmtShort(i.log_date)} 發現</small></div>
                     <div className="bold" style={{ marginTop: 2 }}>{i.content}</div>
                   </div>
                   <span className={`tag ${STATUS[st][1]}`}>{STATUS[st][0]}</span>
@@ -131,7 +177,7 @@ export default function Issues() {
                 return (
                   <tr key={i.id}>
                     <td className="muted">{fmtShort(i.log_date)}</td>
-                    <td><b>{B[i.building_id]?.name} {i.floor}</b></td>
+                    <td><b>{issueLoc(i, B)}</b></td>
                     <td>{i.content}</td>
                     <td><select className="select sm" disabled={!canEdit} style={{ width: 110 }} value={i.trade_id || ''} onChange={(e) => setTrade(i, e.target.value)}><option value="">未指派</option>{cfg.trades.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></td>
                     <td>
@@ -159,6 +205,35 @@ export default function Issues() {
         </div>
       )}
       <div className="tiny muted">上傳改善後照片不會自動改狀態，確認改好後請手動把狀態改成「已改善」。</div>
+      {printOpen && <PrintDialog shown={shown} all={list || []} filtered={filtered || filter !== 'all'} summary={[ft && (ft === 'none' ? '未指派' : T[ft]?.name), fb && B[fb]?.name, (from || to) && `${from ? fmtShort(from) : '最早'}～${to ? fmtShort(to) : '今天'}`, kw && `含「${q.trim()}」`, { active: '未完成', done: '已改善', all: '' }[filter]].filter(Boolean).join('，')}
+        onClose={() => setPrintOpen(false)} onGo={(opt) => {
+          const n = new URLSearchParams(opt.scope === 'current' ? sp : {});
+          if (opt.scope === 'current' && !n.get('s')) n.set('s', 'active');
+          if (opt.scope === 'all') n.set('s', 'all');
+          n.set('split', opt.split ? '1' : '0'); n.set('photos', opt.photos ? '1' : '0');
+          nav(`/p/${pid}/issues/print?${n.toString()}`);
+        }} />}
     </DeskPage>
+  );
+}
+
+// 列印選項：目前畫面或全部、是否依工種分頁、是否附照片
+function PrintDialog({ shown, all, filtered, summary, onClose, onGo }) {
+  const [scope, setScope] = useState('current');
+  const [split, setSplit] = useState(true);
+  const [photos, setPhotos] = useState(false);
+  return (
+    <Modal title="列印缺失單" onClose={onClose} width={480} footer={<>
+      <button className="btn" onClick={onClose}>取消</button>
+      <button className="btn primary" onClick={() => onGo({ scope, split, photos })}>預覽列印</button>
+    </>}>
+      <div className="stack" style={{ gap: 8 }}>
+        <div className="label">列印範圍</div>
+        <label className={`choice ${scope === 'current' ? 'on' : ''}`}><input type="radio" name="scope" checked={scope === 'current'} onChange={() => setScope('current')} /><span><b>目前畫面</b>　{shown.length} 筆<span className="tiny muted" style={{ display: 'block' }}>{filtered && summary ? summary : '目前沒有篩選條件'}</span></span></label>
+        <label className={`choice ${scope === 'all' ? 'on' : ''}`}><input type="radio" name="scope" checked={scope === 'all'} onChange={() => setScope('all')} /><span><b>全部缺失</b>　{all.length} 筆<span className="tiny muted" style={{ display: 'block' }}>不管篩選條件，包含已改善的</span></span></label>
+      </div>
+      <label className="cb" style={{ display: 'flex', gap: 10, alignItems: 'center' }}><input type="checkbox" checked={split} onChange={(e) => setSplit(e.target.checked)} style={{ width: 18, height: 18 }} />每個工種印一張（方便直接交給各廠商）</label>
+      <label className="cb" style={{ display: 'flex', gap: 10, alignItems: 'center' }}><input type="checkbox" checked={photos} onChange={(e) => setPhotos(e.target.checked)} style={{ width: 18, height: 18 }} />附上缺失照片（張數會變多）</label>
+    </Modal>
   );
 }

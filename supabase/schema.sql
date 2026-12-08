@@ -433,3 +433,6 @@ begin
   end loop;
 end $$;
 grant select, insert, update, delete on table public.daily_log_revisions, public.inspections to authenticated;
+
+-- ---------- 缺失戶號（2026-12-08 新增）----------
+alter table public.entries add column if not exists unit text;

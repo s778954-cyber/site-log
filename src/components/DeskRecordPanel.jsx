@@ -10,9 +10,9 @@ import SelectWithAdd from './SelectWithAdd';
 export default function DeskRecordPanel({ date, entry, onClose, onSaved }) {
   const { pid, cfg, reload } = useProject();
   const B = byId(cfg.buildings);
-  const blank = () => ({ kind: 'work', b: cfg.buildings[0]?.id || '', f: '', trade: '', count: 1, content: '', moveOn: false, mPeriod: '下午', mB: '', mF: '' });
+  const blank = () => ({ kind: 'work', b: cfg.buildings[0]?.id || '', f: '', trade: '', count: 1, content: '', unit: '', moveOn: false, mPeriod: '下午', mB: '', mF: '' });
   const [v, setV] = useState(() => (entry ? {
-    kind: entry.kind, b: entry.building_id || '', f: entry.floor || '', trade: entry.trade_id || '', count: entry.headcount || 1, content: entry.content || '',
+    kind: entry.kind, b: entry.building_id || '', f: entry.floor || '', trade: entry.trade_id || '', count: entry.headcount || 1, content: entry.content || '', unit: entry.unit || '',
     moveOn: !!entry.moved_floor, mPeriod: entry.moved_period || '下午', mB: entry.moved_building_id || entry.building_id || '', mF: entry.moved_floor || ''
   } : blank()));
   const [files, setFiles] = useState([]);
@@ -52,6 +52,7 @@ export default function DeskRecordPanel({ date, entry, onClose, onSaved }) {
         building_id: v.b, floor: v.f, trade_id: v.trade || null,
         headcount: v.kind === 'work' ? Number(v.count) || 0 : null,
         content: v.content.trim(),
+        unit: v.kind === 'issue' && v.unit?.trim() ? v.unit.trim() : null,
         moved_period: moved ? v.mPeriod : null, moved_building_id: moved ? (v.mB || v.b) : null, moved_floor: moved ? v.mF : null,
         issue_status: v.kind === 'issue' ? (entry?.issue_status || 'open') : null,
         created_at: entry?.created_at || new Date().toISOString()
@@ -109,8 +110,9 @@ export default function DeskRecordPanel({ date, entry, onClose, onSaved }) {
           <label style={L}>樓層<select className="select" value={v.f} onChange={(e) => set({ f: e.target.value })}><option value="">請選擇</option>{floors.map((f) => <option key={f}>{f}</option>)}</select></label>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: v.kind === 'work' ? '1fr 200px' : '1fr', gap: 12, alignItems: 'end' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: v.kind === 'work' ? '1fr 200px' : '1fr 140px', gap: 12, alignItems: 'end' }}>
           <SelectWithAdd label={v.kind === 'issue' ? '指派工種' : '工種'} value={v.trade} onChange={(t) => set({ trade: t || '' })} options={cfg.trades} table="trades" projectId={pid} onAdded={reload} allowEmpty={v.kind === 'issue'} placeholder={v.kind === 'issue' ? '（之後再指派）' : '請選擇'} />
+          {v.kind === 'issue' && <label style={L}>戶號（選填）<input className="input" placeholder="例如 1" value={v.unit || ''} onChange={(e) => set({ unit: e.target.value })} /></label>}
           {v.kind === 'work' && (
             <div style={L}>人數
               <div className="row">

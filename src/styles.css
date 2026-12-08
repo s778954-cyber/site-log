@@ -237,7 +237,7 @@ table.t tr.issue td { background: var(--red-bg); }
 .report .foot { display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 10px; font-size: 12px; color: var(--muted); }
 @media print {
   @page { size: A4; margin: 10mm; }
-  body { background: #fff; }
+  html, body { background: #fff !important; }
   .no-print, .d-nav, .report-bar { display: none !important; }
   .d-main { padding: 0; }
   .report { width: auto; margin: 0; padding: 0; border-top: none; }
@@ -288,3 +288,19 @@ table.t tr.issue td { background: var(--red-bg); }
   .report table.t th, .report table.t td { word-break: keep-all; }
   .report table.t { min-width: 480px; }
 }
+
+/* 缺失追蹤：篩選列 */
+.issue-filters { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; }
+.issue-filters .select { width: 140px; }
+.issue-filters input[type="date"] { width: 150px; }
+@media (max-width: 899px) {
+  .issue-filters > .label { flex: 1 1 140px; }
+  .issue-filters .select, .issue-filters input[type="date"] { width: 100%; }
+  .issue-filters > .label:nth-child(3) { flex-basis: 100%; }
+}
+.choice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1.5px solid var(--line2); border-radius: 12px; cursor: pointer; }
+.choice.on { border-color: var(--ink); background: var(--paper); }
+.choice input { margin-top: 4px; width: 18px; height: 18px; }
+.issue-table td { vertical-align: middle; }
+.issue-table tr { break-inside: avoid; }
+@media print { .issue-sheet { break-after: auto; } .issue-table th { background: #EEEFEB !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

@@ -192,7 +192,7 @@ export default function WeeklyReport() {
           <h3>{no()}、未改善缺失</h3>
           {!open.length ? <div className="muted">沒有未改善的缺失</div> : (
             <table className="t"><thead><tr><th style={{ width: 120 }}>位置</th><th>內容</th><th style={{ width: 80 }}>指派</th><th style={{ width: 90 }}>發現日</th></tr></thead>
-              <tbody>{open.slice(0, 15).map((i) => <tr key={i.id}><td>{B[i.building_id]?.name} {i.floor}</td><td>{i.content}</td><td>{T[i.trade_id]?.name || '—'}</td><td>{fmtShort(i.log_date)}</td></tr>)}</tbody></table>
+              <tbody>{open.slice(0, 15).map((i) => <tr key={i.id}><td>{B[i.building_id]?.name} {i.floor}{i.unit ? `-${i.unit}` : ''}</td><td>{i.content}</td><td>{T[i.trade_id]?.name || '—'}</td><td>{fmtShort(i.log_date)}</td></tr>)}</tbody></table>
           )}
           {open.length > 15 && <div className="tiny muted" style={{ marginTop: 6 }}>…另有 {open.length - 15} 項，請見「缺失追蹤」</div>}
         </section>

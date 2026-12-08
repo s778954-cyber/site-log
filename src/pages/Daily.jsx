@@ -189,7 +189,7 @@ export default function Daily() {
                           <div className="loc">{e.floor}<small>{B[e.building_id]?.name || ''}</small></div>
                           <div className="grow">
                             <div className="main">{issue ? `缺失：${e.content || ''}` : `${T[e.trade_id]?.name || '—'} ${e.headcount || 0} 人`}{issue && <IssueTag s={e.issue_status} />}</div>
-                            <div className="small muted">{issue ? (T[e.trade_id] ? `指派${T[e.trade_id].name}` : '未指派') : e.content}</div>
+                            <div className="small muted">{issue ? `${e.unit ? `${e.unit} 戶，` : ''}${T[e.trade_id] ? `指派${T[e.trade_id].name}` : '未指派'}` : e.content}</div>
                             {e.moved_floor && <span className="move-tag">{e.moved_period} 轉往 {e.moved_building_id !== e.building_id ? `${B[e.moved_building_id]?.name || ''} ` : ''}{e.moved_floor}</span>}
                           </div>
                           <div className="small muted num" style={{ fontWeight: 600 }}>{fmtTime(e.created_at)}</div>

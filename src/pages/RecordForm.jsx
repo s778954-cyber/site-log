@@ -27,6 +27,7 @@ export default function RecordForm() {
   const [trade, setTrade] = useState(() => localStorage.getItem(`last-trade:${pid}`) || '');
   const [count, setCount] = useState(1);
   const [content, setContent] = useState('');
+  const [unit, setUnit] = useState('');
   const [moveOn, setMoveOn] = useState(false);
   const [mPeriod, setMPeriod] = useState('下午');
   const [mB, setMB] = useState(pos.b);
@@ -42,7 +43,7 @@ export default function RecordForm() {
       const { data, error } = await supabase.from('entries').select('*').eq('id', id).single();
       if (error) { setErr('需要網路才能修改已上傳的記錄'); setLoaded(true); return; }
       setOrig(data); setKind(data.kind); setB(data.building_id); setF(data.floor); setTrade(data.trade_id || '');
-      setCount(data.headcount || 1); setContent(data.content || '');
+      setCount(data.headcount || 1); setContent(data.content || ''); setUnit(data.unit || '');
       if (data.moved_floor) { setMoveOn(true); setMPeriod(data.moved_period || '下午'); setMB(data.moved_building_id || data.building_id); setMF(data.moved_floor); }
       const { data: ph } = await supabase.from('photos').select('*').eq('entry_id', id);
       const urls = await signedUrls((ph || []).map((p) => p.path));
@@ -90,6 +91,7 @@ export default function RecordForm() {
         building_id: b, floor: f, trade_id: trade || null,
         headcount: kind === 'work' ? count : null,
         content: content.trim(),
+        unit: kind === 'issue' && unit.trim() ? unit.trim() : null,
         moved_period: kind === 'work' && moveOn && mF ? mPeriod : null,
         moved_building_id: kind === 'work' && moveOn && mF ? mB : null,
         moved_floor: kind === 'work' && moveOn && mF ? mF : null,
@@ -179,8 +181,11 @@ export default function RecordForm() {
             {recentTrades.map((t) => <button key={t.id} className={`chip big ${trade === t.id ? 'on' : ''}`} onClick={() => setTrade(t.id)}>{t.name}</button>)}
           </div>
         )}
-        <div className={kind === 'work' ? 'rec-row' : ''}>
+        <div className="rec-row">
           <SelectWithAdd label={kind === 'issue' ? '指派工種' : '工種'} value={trade} onChange={setTrade} options={cfg.trades} table="trades" projectId={pid} onAdded={reload} allowEmpty={kind === 'issue'} placeholder={kind === 'issue' ? '（之後再指派）' : '請選擇'} />
+          {kind === 'issue' && (
+            <label className="label">戶號<input className="input" style={{ width: 96 }} placeholder="例如 1" value={unit} onChange={(e) => setUnit(e.target.value)} /></label>
+          )}
           {kind === 'work' && (
             <div className="label">人數
               <div className="stepper sm">
