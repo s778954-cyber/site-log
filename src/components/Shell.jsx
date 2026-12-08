@@ -140,7 +140,7 @@ export function DesktopShell({ children }) {
       .then(({ count }) => setOpenIssues(count || 0));
   }, [pid]);
   const groups = [
-    ['記錄', [['daily', '每日日誌'], ['issues', '缺失追蹤'], ['materials', '物料'], ['photos', '照片']]],
+    ['記錄', [['daily', '每日日誌'], ['issues', '缺失追蹤'], ['inspections', '查驗／試驗'], ['materials', '物料'], ['photos', '照片']]],
     ['彙整', [['progress', '進度表'], ['weekly', '週報']]],
     ['設定', [['settings', '案場設定']]]
   ];

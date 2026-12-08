@@ -14,7 +14,7 @@ export default function More() {
     supabase.auth.getUser().then(({ data }) => setMe(data.user?.user_metadata?.username || ''));
   }, []);
   const groups = [
-    ['記錄', [['daily', '每日日誌', '整理當天記錄、天氣、機具、查驗、生成日報'], ['photos', '照片查詢', '依棟別、樓層找以前的照片']]],
+    ['記錄', [['daily', '每日日誌', '整理當天記錄、天氣、機具、查驗、生成日報'], ['inspections', '查驗／試驗', '全部查驗、試驗紀錄，補結果、列印'], ['photos', '照片查詢', '依棟別、樓層找以前的照片']]],
     ['彙整', [['progress', '進度表', '每一層做到哪裡'], ['weekly', '週報', '本週人力、物料、缺失整理']]],
     ['設定', [['settings', '案場設定', '棟別樓層、工種、材料、成員'], ...(admin ? [['admin', '帳號管理', '建立帳號、重設密碼']] : [])]]
   ];

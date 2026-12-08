@@ -305,3 +305,13 @@ table.t tr.issue td { background: var(--red-bg); }
 .issue-table tr { break-inside: avoid; }
 @media print { .issue-sheet { break-after: auto; } .issue-table th { background: #EEEFEB !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 .equip-row { display: flex; flex-direction: column; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.print-only { display: none; }
+@media print {
+  .print-only { display: block; }
+  .d-main:has(> .print-only) > *:not(.print-only), .m-body:has(> .print-only) > *:not(.print-only),
+  body:has(.print-only) .m-head, body:has(.print-only) .m-foot { display: none !important; }
+  .m-body:has(> .print-only) { padding: 0; }
+}
+.seg-scroll { overflow-x: auto; scrollbar-width: none; }
+.seg-scroll::-webkit-scrollbar { display: none; }
+@media (max-width: 899px) { .seg-scroll { grid-auto-columns: max-content; } }
