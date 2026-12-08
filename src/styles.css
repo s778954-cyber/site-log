@@ -315,3 +315,4 @@ table.t tr.issue td { background: var(--red-bg); }
 .seg-scroll { overflow-x: auto; scrollbar-width: none; }
 .seg-scroll::-webkit-scrollbar { display: none; }
 @media (max-width: 899px) { .seg-scroll { grid-auto-columns: max-content; } }
+.import-map { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }

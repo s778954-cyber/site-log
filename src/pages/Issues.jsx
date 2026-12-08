@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Modal from '../components/Modal';
+import ImportIssues from '../components/ImportIssues';
 import { signedUrls, supabase } from '../lib/supabase';
 import { byId, issueLoc, issueSearchText, useProject } from '../lib/data';
 import { fmtShort, today } from '../lib/dates';
@@ -27,6 +28,7 @@ export default function Issues() {
   const setFilter = (v) => setQ({ s: v === 'active' ? '' : v });
   const [printOpen, setPrintOpen] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const nav = useNavigate();
   const T = byId(cfg.trades);
   const [err, setErr] = useState('');
@@ -204,7 +206,10 @@ export default function Issues() {
           </table>
         </div>
       )}
-      <div className="tiny muted">上傳改善後照片不會自動改狀態，確認改好後請手動把狀態改成「已改善」。</div>
+      <div className="row between wrap" style={{ gap: 8 }}>
+        <div className="tiny muted">上傳改善後照片不會自動改狀態，確認改好後請手動把狀態改成「已改善」。</div>
+        {canEdit && <button className="link tiny muted" style={{ padding: 0 }} onClick={() => setImportOpen(true)}>從 Excel 匯入缺失</button>}
+      </div>
       {printOpen && <PrintDialog shown={shown} all={list || []} filtered={filtered || filter !== 'all'} summary={[ft && (ft === 'none' ? '未指派' : T[ft]?.name), fb && B[fb]?.name, (from || to) && `${from ? fmtShort(from) : '最早'}～${to ? fmtShort(to) : '今天'}`, kw && `含「${q.trim()}」`, { active: '未完成', done: '已改善', all: '' }[filter]].filter(Boolean).join('，')}
         onClose={() => setPrintOpen(false)} onGo={(opt) => {
           const n = new URLSearchParams(opt.scope === 'current' ? sp : {});
@@ -213,6 +218,7 @@ export default function Issues() {
           n.set('split', opt.split ? '1' : '0'); n.set('photos', opt.photos ? '1' : '0');
           nav(`/p/${pid}/issues/print?${n.toString()}`);
         }} />}
+      {importOpen && <ImportIssues onClose={() => setImportOpen(false)} onDone={(n) => { setImportOpen(false); setNote(`已匯入 ${n} 筆缺失`); setQ({ s: '' }); load(); }} />}
     </DeskPage>
   );
 }
