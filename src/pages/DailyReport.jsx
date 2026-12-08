@@ -98,7 +98,7 @@ export default function DailyReport() {
         {equipment.length > 0 && (
           <section>
             <h3>{no()}、機具</h3>
-            <div>{equipment.map((x) => `${x.name} ${x.count} 台`).join('、')}</div>
+            <div>{equipment.map((x) => `${x.name} ${x.count} 台${x.note ? `（${x.note}）` : ''}`).join('、')}</div>
           </section>
         )}
 
