@@ -316,3 +316,9 @@ table.t tr.issue td { background: var(--red-bg); }
 .seg-scroll::-webkit-scrollbar { display: none; }
 @media (max-width: 899px) { .seg-scroll { grid-auto-columns: max-content; } }
 .import-map { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+
+/* 案場設定：工種與廠商 */
+.tv-list { display: flex; flex-direction: column; }
+.tv-row { display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.tv-trade { width: 110px; flex-shrink: 0; }
+.tv-vendor { background: var(--soft); border-radius: 8px; padding: 4px 10px; font-size: 14px; }

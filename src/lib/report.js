@@ -111,3 +111,22 @@ export async function downloadWord(el, filename) {
   a.href = URL.createObjectURL(blob); a.download = filename; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
+
+// 各工種的廠商人數，例如 { 油漆: '甲油漆行 4、乙工程行 2' }；這個工種沒有記到廠商就不列
+export function vendorBreakdown(entries, trades, vendors) {
+  const T = Object.fromEntries(trades.map((t) => [t.id, t.name]));
+  const V = Object.fromEntries(vendors.map((v) => [v.id, v.name]));
+  const m = {};
+  entries.filter((e) => e.kind === 'work' && e.trade_id).forEach((e) => {
+    const t = T[e.trade_id]; if (!t) return;
+    const k = e.vendor_id ? (V[e.vendor_id] || '其他') : '未指定';
+    m[t] = m[t] || {}; m[t][k] = (m[t][k] || 0) + (Number(e.headcount) || 0);
+  });
+  const out = {};
+  Object.entries(m).forEach(([t, obj]) => {
+    const keys = Object.keys(obj);
+    if (keys.length === 1 && keys[0] === '未指定') return;
+    out[t] = Object.entries(obj).sort((a, b) => (a[0] === '未指定') - (b[0] === '未指定') || b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join('、');
+  });
+  return out;
+}

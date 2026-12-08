@@ -7,6 +7,7 @@ import { fmtShort, today } from '../lib/dates';
 import { compressPhoto } from '../lib/photo';
 import { saveOffline, uuid } from '../lib/offline';
 import { BackButton, MobileShell } from '../components/Shell';
+import VendorPicker from '../components/VendorPicker';
 import SelectWithAdd from '../components/SelectWithAdd';
 import { usePosition } from './Patrol';
 
@@ -25,6 +26,7 @@ export default function RecordForm() {
   const [b, setB] = useState(pos.b);
   const [f, setF] = useState(pos.f);
   const [trade, setTrade] = useState(() => localStorage.getItem(`last-trade:${pid}`) || '');
+  const [vendor, setVendor] = useState(() => localStorage.getItem(`last-vendor:${pid}`) || '');
   const [count, setCount] = useState(1);
   const [content, setContent] = useState('');
   const [unit, setUnit] = useState('');
@@ -42,7 +44,7 @@ export default function RecordForm() {
     (async () => {
       const { data, error } = await supabase.from('entries').select('*').eq('id', id).single();
       if (error) { setErr('需要網路才能修改已上傳的記錄'); setLoaded(true); return; }
-      setOrig(data); setKind(data.kind); setB(data.building_id); setF(data.floor); setTrade(data.trade_id || '');
+      setOrig(data); setKind(data.kind); setB(data.building_id); setF(data.floor); setTrade(data.trade_id || ''); setVendor(data.vendor_id || '');
       setCount(data.headcount || 1); setContent(data.content || ''); setUnit(data.unit || '');
       if (data.moved_floor) { setMoveOn(true); setMPeriod(data.moved_period || '下午'); setMB(data.moved_building_id || data.building_id); setMF(data.moved_floor); }
       const { data: ph } = await supabase.from('photos').select('*').eq('entry_id', id);
@@ -61,7 +63,7 @@ export default function RecordForm() {
       const { data: last } = await supabase.from('entries').select('log_date').eq('project_id', pid).eq('kind', 'work').eq('building_id', b).eq('floor', f).lt('log_date', forDate).order('log_date', { ascending: false }).limit(1);
       const d = last?.[0]?.log_date;
       if (!d) { if (alive) setPrev([]); return; }
-      const { data } = await supabase.from('entries').select('trade_id,headcount,content,log_date').eq('project_id', pid).eq('kind', 'work').eq('building_id', b).eq('floor', f).eq('log_date', d);
+      const { data } = await supabase.from('entries').select('trade_id,vendor_id,headcount,content,log_date').eq('project_id', pid).eq('kind', 'work').eq('building_id', b).eq('floor', f).eq('log_date', d);
       if (alive) setPrev(data || []);
     })();
     return () => { alive = false; };
@@ -88,7 +90,7 @@ export default function RecordForm() {
       const logDate = orig?.log_date || forDate;
       const row = {
         id: rowId, project_id: pid, log_date: logDate, kind,
-        building_id: b, floor: f, trade_id: trade || null,
+        building_id: b, floor: f, trade_id: trade || null, vendor_id: trade && vendor ? vendor : null,
         headcount: kind === 'work' ? count : null,
         content: content.trim(),
         unit: kind === 'issue' && unit.trim() ? unit.trim() : null,
@@ -109,6 +111,7 @@ export default function RecordForm() {
       localStorage.setItem(`pos:${pid}`, JSON.stringify({ b, f }));
       if (kind === 'work' && trade) {
         localStorage.setItem(`last-trade:${pid}`, trade);
+        localStorage.setItem(`last-vendor:${pid}`, vendor || '');
         const rt = [trade, ...((() => { try { return JSON.parse(localStorage.getItem(`recent-trades:${pid}`)) || []; } catch { return []; } })().filter((x) => x !== trade))].slice(0, 6);
         localStorage.setItem(`recent-trades:${pid}`, JSON.stringify(rt));
       }
@@ -172,7 +175,7 @@ export default function RecordForm() {
             {prev.map((x, i) => {
               const t = cfg.trades.find((y) => y.id === x.trade_id);
               const on = trade === x.trade_id && count === x.headcount && content === (x.content || '');
-              return <button key={i} className={`chip ${on ? 'on' : ''}`} onClick={() => { setTrade(x.trade_id); setCount(x.headcount || 1); setContent(x.content || ''); }}>{t?.name || '—'} {x.headcount} 人{x.content ? `，${x.content}` : ''}</button>;
+              return <button key={i} className={`chip ${on ? 'on' : ''}`} onClick={() => { setTrade(x.trade_id); setVendor(x.vendor_id || ''); setCount(x.headcount || 1); setContent(x.content || ''); }}>{t?.name || '—'}{x.vendor_id ? ` ${cfg.vendors.find((y) => y.id === x.vendor_id)?.name || ''}` : ''} {x.headcount} 人{x.content ? `，${x.content}` : ''}</button>;
             })}
           </div>
         )}
@@ -196,6 +199,7 @@ export default function RecordForm() {
             </div>
           )}
         </div>
+        <VendorPicker trade={trade} value={vendor} onChange={setVendor} chips />
         <label className="label">{kind === 'issue' ? '缺失內容' : '工作內容'}
           <input className="input" placeholder={kind === 'issue' ? '例如：浴室磁磚空心' : '例如：抹牆打底'} value={content} onChange={(e) => setContent(e.target.value)} />
         </label>

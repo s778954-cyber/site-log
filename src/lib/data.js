@@ -71,9 +71,9 @@ export function issueLoc(e, B) {
 }
 
 // 搜尋用：同時比對「C 棟 3F-1」和現場常寫的「C3-1」
-export function issueSearchText(e, B, T) {
+export function issueSearchText(e, B, T, V = {}) {
   const bn = (B[e.building_id]?.name || '').replace(/棟|\s/g, '');
   const fl = (e.floor || '').replace(/F$/i, '');
   const short = `${bn}${fl}${e.unit ? `-${e.unit}` : ''}`;
-  return `${issueLoc(e, B)} ${short} ${e.content || ''} ${T[e.trade_id]?.name || ''}`.toLowerCase();
+  return `${issueLoc(e, B)} ${short} ${e.content || ''} ${T[e.trade_id]?.name || ''} ${V[e.vendor_id]?.name || ''}`.toLowerCase();
 }

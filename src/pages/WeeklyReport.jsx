@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { signedUrls, supabase } from '../lib/supabase';
 import { byId, useProject } from '../lib/data';
 import { addDays, fmtShort, today, weekRange } from '../lib/dates';
-import { headcountByTrade, progressStats, sumObj } from '../lib/report';
+import { headcountByTrade, progressStats, sumObj, vendorBreakdown } from '../lib/report';
 import { RESULT } from '../components/InspectionsCard';
 import ReportHead from '../components/ReportHead';
 import WordButton from '../components/WordButton';
@@ -66,6 +66,7 @@ export default function WeeklyReport() {
   const NUMS = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
   let secNo = 0;
   const no = () => NUMS[secNo++];
+  const weekVb = vendorBreakdown(w.entries.filter((e) => e.log_date >= start && e.log_date <= end), cfg.trades, cfg.vendors);
   const equip = {};
   w.logs.forEach((l) => (Array.isArray(l.equipment) ? l.equipment : []).forEach((x) => { equip[x.name] = (equip[x.name] || 0) + (Number(x.count) || 0); }));
   const equipList = Object.entries(equip).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
@@ -165,6 +166,7 @@ export default function WeeklyReport() {
           <div style={{ display: 'grid', gridTemplateColumns: '70px 1fr 44px', gap: '8px 10px', alignItems: 'center' }}>
             {tradeList.map(([k, v]) => [<span key={k + 'a'}>{k}</span>, <div key={k + 'b'} className="bar" style={{ width: `${(v / maxT) * 100}%` }} />, <b key={k + 'c'}>{v}</b>])}
           </div>
+          {Object.keys(weekVb).length > 0 && <div style={{ marginTop: 10 }}><span className="bold">各廠商（人日）：</span>{Object.entries(weekVb).map(([k, v]) => `${k}（${v}）`).join('；')}</div>}
           {equipList.length > 0 && <div style={{ marginTop: 10 }}><span className="bold">機具（台日）：</span>{equipList.map(([k, v]) => `${k} ${v}`).join('、')}</div>}
         </section>
 

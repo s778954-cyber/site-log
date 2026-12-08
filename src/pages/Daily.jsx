@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { byId, useProject } from '../lib/data';
 import { addDays, fmtDate, fmtShort, fmtTime, toISO, today } from '../lib/dates';
-import { headcountByTrade, loadDay, progressStats, saveLog, sumObj } from '../lib/report';
+import { headcountByTrade, loadDay, progressStats, saveLog, sumObj, vendorBreakdown } from '../lib/report';
 import { DeskPage, PendingBanner, useIsMobile } from '../components/Shell';
 import DeskRecordPanel from '../components/DeskRecordPanel';
 import EquipmentCard from '../components/EquipmentCard';
@@ -52,6 +52,8 @@ export default function Daily() {
   }, [pid, cfg]);
 
   const calc = useMemo(() => (day ? headcountByTrade(day.entries, cfg.trades) : {}), [day, cfg.trades]);
+  const vb = useMemo(() => (day ? vendorBreakdown(day.entries, cfg.trades, cfg.vendors) : {}), [day, cfg.trades, cfg.vendors]);
+  const V = byId(cfg.vendors);
   const locked0 = !!log.locked;
   // 人數：鎖定時看確認當下存的數字；沒鎖定時依記錄自動加總，只有「手動改過」的工種用手動數字
   const manual = log.headcount_manual || {};
@@ -189,6 +191,7 @@ export default function Daily() {
                           <div className="loc">{e.floor}<small>{B[e.building_id]?.name || ''}</small></div>
                           <div className="grow">
                             <div className="main">{issue ? `缺失：${e.content || ''}` : `${T[e.trade_id]?.name || '—'} ${e.headcount || 0} 人`}{issue && <IssueTag s={e.issue_status} />}</div>
+                            {e.vendor_id && <div className="tiny muted">{V[e.vendor_id]?.name}</div>}
                             <div className="small muted">{issue ? `${e.unit ? `${e.unit} 戶，` : ''}${T[e.trade_id] ? `指派${T[e.trade_id].name}` : '未指派'}` : e.content}</div>
                             {e.moved_floor && <span className="move-tag">{e.moved_period} 轉往 {e.moved_building_id !== e.building_id ? `${B[e.moved_building_id]?.name || ''} ` : ''}{e.moved_floor}</span>}
                           </div>
@@ -210,7 +213,7 @@ export default function Daily() {
                               {e.moved_floor && <div className="move-tag" style={{ fontFamily: 'inherit' }}>{e.moved_period} → {e.moved_building_id !== e.building_id ? B[e.moved_building_id]?.name + ' ' : ''}{e.moved_floor}</div>}</td>
                             {e.kind === 'issue'
                               ? <td colSpan={2} style={{ color: 'var(--red)', fontWeight: 500 }}>缺失 {T[e.trade_id] ? `→ ${T[e.trade_id].name}` : ''}<IssueTag s={e.issue_status} /></td>
-                              : <><td>{T[e.trade_id]?.name || '—'}</td><td className="num" style={{ fontSize: 18 }}>{e.headcount}</td></>}
+                              : <><td>{T[e.trade_id]?.name || '—'}{e.vendor_id && <div className="tiny muted">{V[e.vendor_id]?.name}</div>}</td><td className="num" style={{ fontSize: 18 }}>{e.headcount}</td></>}
                             <td>{e.content}</td>
                             <td><div className="row" style={{ gap: 4 }}>{entryPhotos(e.id).slice(0, 3).map((p) => <img key={p.id} src={p.url} alt="" style={{ width: 44, height: 32, objectFit: 'cover', borderRadius: 5 }} />)}</div></td>
                           </tr>
@@ -273,7 +276,7 @@ export default function Daily() {
                 {Object.keys(hc).length === 0 && <div className="small muted">今天沒有出工記錄</div>}
                 {Object.entries(hc).map(([k, v]) => (
                   <div key={k} className="row between">
-                    <span>{k}{!locked && manual[k] !== undefined && <span className="tiny" style={{ color: 'var(--yellow-ink)', background: 'var(--yellow-soft)', borderRadius: 5, padding: '1px 5px', marginLeft: 6 }}>手動，記錄 {calc[k] || 0}</span>}{locked && calc[k] !== undefined && Number(v) !== calc[k] && <span className="tiny muted">（記錄 {calc[k]}）</span>}</span>
+                    <span>{k}{!locked && manual[k] !== undefined && <span className="tiny" style={{ color: 'var(--yellow-ink)', background: 'var(--yellow-soft)', borderRadius: 5, padding: '1px 5px', marginLeft: 6 }}>手動，記錄 {calc[k] || 0}</span>}{locked && calc[k] !== undefined && Number(v) !== calc[k] && <span className="tiny muted">（記錄 {calc[k]}）</span>}{vb[k] && <span className="tiny muted" style={{ display: 'block' }}>{vb[k]}</span>}</span>
                     <input aria-label={`${k}人數`} className="input sm" style={{ width: 72, textAlign: 'center' }} disabled={locked} inputMode="numeric" defaultValue={v} key={`${k}-${v}`} onBlur={(e) => { const n = Number(e.target.value.replace(/\D/g, '')) || 0; if (n !== v) setHead(k, n); }} />
                   </div>
                 ))}

@@ -4,15 +4,16 @@ import { byId, pushRecent, recentContents, useProject } from '../lib/data';
 import { buildingFloors } from '../lib/floors';
 import { compressPhoto } from '../lib/photo';
 import { flush, saveOffline, uuid } from '../lib/offline';
+import VendorPicker from './VendorPicker';
 import SelectWithAdd from './SelectWithAdd';
 
 // 電腦版：在每日日誌裡直接新增／修改一筆記錄（跳出視窗，不用換頁）
 export default function DeskRecordPanel({ date, entry, onClose, onSaved }) {
   const { pid, cfg, reload } = useProject();
   const B = byId(cfg.buildings);
-  const blank = () => ({ kind: 'work', b: cfg.buildings[0]?.id || '', f: '', trade: '', count: 1, content: '', unit: '', moveOn: false, mPeriod: '下午', mB: '', mF: '' });
+  const blank = () => ({ kind: 'work', b: cfg.buildings[0]?.id || '', f: '', trade: '', vendor: '', count: 1, content: '', unit: '', moveOn: false, mPeriod: '下午', mB: '', mF: '' });
   const [v, setV] = useState(() => (entry ? {
-    kind: entry.kind, b: entry.building_id || '', f: entry.floor || '', trade: entry.trade_id || '', count: entry.headcount || 1, content: entry.content || '', unit: entry.unit || '',
+    kind: entry.kind, b: entry.building_id || '', f: entry.floor || '', trade: entry.trade_id || '', vendor: entry.vendor_id || '', count: entry.headcount || 1, content: entry.content || '', unit: entry.unit || '',
     moveOn: !!entry.moved_floor, mPeriod: entry.moved_period || '下午', mB: entry.moved_building_id || entry.building_id || '', mF: entry.moved_floor || ''
   } : blank()));
   const [files, setFiles] = useState([]);
@@ -49,7 +50,7 @@ export default function DeskRecordPanel({ date, entry, onClose, onSaved }) {
       const moved = v.kind === 'work' && v.moveOn && v.mF;
       const row = {
         id, project_id: pid, log_date: entry?.log_date || date, kind: v.kind,
-        building_id: v.b, floor: v.f, trade_id: v.trade || null,
+        building_id: v.b, floor: v.f, trade_id: v.trade || null, vendor_id: v.trade && v.vendor ? v.vendor : null,
         headcount: v.kind === 'work' ? Number(v.count) || 0 : null,
         content: v.content.trim(),
         unit: v.kind === 'issue' && v.unit?.trim() ? v.unit.trim() : null,
@@ -123,6 +124,8 @@ export default function DeskRecordPanel({ date, entry, onClose, onSaved }) {
             </div>
           )}
         </div>
+
+        <VendorPicker trade={v.trade} value={v.vendor} onChange={(x) => set({ vendor: x })} />
 
         <label style={L}>{v.kind === 'issue' ? '缺失內容' : '工作內容'}
           <input className="input" placeholder={v.kind === 'issue' ? '例如：浴室磁磚空心' : '例如：抹牆打底'} value={v.content} onChange={(e) => set({ content: e.target.value })} />

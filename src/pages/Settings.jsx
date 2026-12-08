@@ -11,6 +11,8 @@ import { unitHint } from '../lib/units';
 import { DeskPage } from '../components/Shell';
 import MaterialForm from '../components/MaterialForm';
 
+const sortBy = (list) => list.slice().sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
+
 async function upd(table, id, patch) { const { error } = await supabase.from(table).update(patch).eq('id', id); if (error) alert(error.message); }
 async function del(table, id, name) {
   if (!confirm(`確定刪除「${name}」？`)) return false;
@@ -71,6 +73,65 @@ function SimpleList({ title, table, items, canEdit }) {
       <div style={{ flex: 1 }} />
       {canEdit && <AddRow label={`新增${title}`} onAdd={async (name) => {
         const { error } = await supabase.from(table).insert({ project_id: pid, name, sort: items.length }); if (error) alert(error.message); reload();
+      }} />}
+    </section>
+  );
+}
+
+
+// ---------- 工種與廠商：廠商掛在工種底下，一個工種可以有好幾家 ----------
+function TradesVendors({ canEdit }) {
+  const { pid, cfg, reload } = useProject();
+  const trades = sortBy(cfg.trades);
+  const [editing, setEditing] = useState(false);
+  const [adding, setAdding] = useState(''); // 正在新增廠商的工種 id
+  const [name, setName] = useState('');
+  const drag = useDragSort(trades, 'trades', reload);
+  const vendorsOf = (tid) => sortBy(cfg.vendors.filter((v) => v.trade_id === tid));
+  const addVendor = async (tid) => {
+    const n = name.trim(); if (!n) return;
+    const { error } = await supabase.from('vendors').insert({ project_id: pid, name: n, trade_id: tid, sort: cfg.vendors.length });
+    if (error) alert(error.message);
+    setName(''); reload();
+  };
+  return (
+    <section className="card">
+      <Head title={`工種與廠商（${trades.length}）`} desc="一個工種可以有好幾家廠商。記錄時，有兩家以上的工種才需要選廠商；只有一家會自動帶入。" editing={editing} setEditing={setEditing} canEdit={canEdit} />
+      <div className="tv-list">
+        {trades.map((t) => {
+          const vs = vendorsOf(t.id);
+          return (
+            <div key={t.id} className="tv-row" {...(canEdit && !editing ? drag(t) : {})} style={canEdit && !editing ? drag(t).style : null}>
+              {editing ? (
+                <div className="row" style={{ width: 200 }}>
+                  <input aria-label="工種名稱" className="input sm grow" defaultValue={t.name} onBlur={(e) => e.target.value && e.target.value !== t.name && upd('trades', t.id, { name: e.target.value }).then(reload)} />
+                  <button className="btn sm danger" onClick={async () => (await del('trades', t.id, t.name)) && reload()}>刪除</button>
+                </div>
+              ) : <b className="tv-trade">{t.name}</b>}
+              <div className="row wrap grow" style={{ gap: 6 }}>
+                {vs.map((v) => editing ? (
+                  <span key={v.id} className="row" style={{ gap: 4 }}>
+                    <input aria-label="廠商名稱" className="input sm" style={{ width: 130 }} defaultValue={v.name} onBlur={(e) => e.target.value && e.target.value !== v.name && upd('vendors', v.id, { name: e.target.value }).then(reload)} />
+                    <button className="btn sm danger" style={{ padding: '0 8px' }} aria-label={`刪除${v.name}`} onClick={async () => (await del('vendors', v.id, v.name)) && reload()}>×</button>
+                  </span>
+                ) : <span key={v.id} className="tv-vendor">{v.name}</span>)}
+                {!vs.length && !editing && <span className="tiny muted">沒有設定廠商</span>}
+                {canEdit && !editing && (adding === t.id ? (
+                  <span className="row" style={{ gap: 4 }}>
+                    <input className="input sm" style={{ width: 150 }} autoFocus placeholder="廠商名稱" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addVendor(t.id); if (e.key === 'Escape') setAdding(''); }} />
+                    <button className="btn sm primary" onClick={() => addVendor(t.id)}>新增</button>
+                    <button className="btn sm" onClick={() => { setAdding(''); setName(''); }}>完成</button>
+                  </span>
+                ) : <button className="link small" style={{ padding: '2px 4px' }} onClick={() => { setAdding(t.id); setName(''); }}>＋ 廠商</button>)}
+              </div>
+            </div>
+          );
+        })}
+        {!trades.length && <div className="muted pad">還沒有工種</div>}
+      </div>
+      {canEdit && !editing && trades.length > 1 && <div className="tiny muted" style={{ padding: '0 16px 4px' }}>拖移工種可以調整順序</div>}
+      {canEdit && <AddRow label="新增工種" onAdd={async (n) => {
+        const { error } = await supabase.from('trades').insert({ project_id: pid, name: n, sort: trades.length }); if (error) alert(error.message); reload();
       }} />}
     </section>
   );
@@ -425,7 +486,6 @@ export default function Settings() {
   const canEdit = cfg.role !== 'viewer';
   const p = cfg.project;
   const save = async (patch) => { const { error } = await supabase.from('projects').update(patch).eq('id', p.id); if (error) alert(error.message); await reload(); };
-  const sortBy = (list) => list.slice().sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
   return (
     <DeskPage sub="案場設定" title={p.name}>
       <section className="card pad" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
@@ -439,10 +499,8 @@ export default function Settings() {
       </div>
       <Buildings canEdit={canEdit} />
       <Stages canEdit={canEdit} />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 20, alignItems: 'stretch' }}>
-        <SimpleList title="工種" table="trades" items={sortBy(cfg.trades)} canEdit={canEdit} />
-        <SimpleList title="廠商" table="vendors" items={sortBy(cfg.vendors)} canEdit={canEdit} />
-      </div>
+      <TradesVendors canEdit={canEdit} />
+      <SimpleList title="材料廠商" table="vendors" items={sortBy(cfg.vendors.filter((v) => !v.trade_id))} canEdit={canEdit} />
       <MaterialList items={cfg.materials} canEdit={canEdit} />
       <Members isOwner={cfg.role === 'owner'} />
       <BackupCard />

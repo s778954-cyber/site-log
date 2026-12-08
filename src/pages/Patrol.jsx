@@ -174,7 +174,7 @@ export default function Patrol() {
                 <div className="loc">{r.floor}<small>{(B[r.building_id]?.name || '')}</small></div>
                 <div className="grow">
                   <div className="main">{issue ? `缺失：${r.content || ''}` : `${T[r.trade_id]?.name || '未選工種'} ${r.headcount || 0} 人`}{issue && r.issue_status === 'done' && <span className="tag green" style={{ marginLeft: 6 }}>已改善</span>}{issue && r.issue_status === 'fixing' && <span className="tag amber" style={{ marginLeft: 6 }}>改善中</span>}</div>
-                  <div className="small muted">{issue ? `${r.unit ? `${r.unit} 戶，` : ''}${T[r.trade_id] ? `指派${T[r.trade_id].name}` : '未指派'}` : (r.content || '')}</div>
+                  <div className="small muted">{(() => { const vn = cfg.vendors.find((v) => v.id === r.vendor_id)?.name; return issue ? `${r.unit ? `${r.unit} 戶，` : ''}${T[r.trade_id] ? `指派${T[r.trade_id].name}${vn ? `（${vn}）` : ''}` : '未指派'}` : [vn, r.content].filter(Boolean).join('，'); })()}</div>
                   {moved && <span className="move-tag">{moved}</span>}
                   {r._pending && <span className="move-tag" style={{ marginLeft: moved ? 6 : 0 }}>待上傳</span>}
                 </div>

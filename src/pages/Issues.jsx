@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Modal from '../components/Modal';
 import ImportIssues from '../components/ImportIssues';
+import { vendorsOfTrade } from '../components/VendorPicker';
 import { signedUrls, supabase } from '../lib/supabase';
 import { byId, issueLoc, issueSearchText, useProject } from '../lib/data';
 import { fmtShort, today } from '../lib/dates';
@@ -21,6 +22,7 @@ export default function Issues() {
   const filter = sp.get('s') || 'active';
   const fb = sp.get('b') || '';
   const ft = sp.get('t') || '';
+  const fv = sp.get('v') || '';
   const from = sp.get('from') || '';
   const to = sp.get('to') || '';
   const q = sp.get('q') || '';
@@ -30,7 +32,7 @@ export default function Issues() {
   const [showFilters, setShowFilters] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const nav = useNavigate();
-  const T = byId(cfg.trades);
+  const T = byId(cfg.trades); const V = byId(cfg.vendors);
   const [err, setErr] = useState('');
   const [uploading, setUploading] = useState('');
   const [note, setNote] = useState('');
@@ -57,8 +59,25 @@ export default function Issues() {
     if (error) setErr(error.message); else setList(list.map((x) => (x.id === i.id ? { ...x, ...patch } : x)));
   };
   const setTrade = async (i, tid) => {
-    await supabase.from('entries').update({ trade_id: tid || null }).eq('id', i.id);
-    setList(list.map((x) => (x.id === i.id ? { ...x, trade_id: tid || null } : x)));
+    // 換工種時，只有一家廠商就自動帶入，否則清空廠商
+    const vs = vendorsOfTrade(cfg, tid);
+    const patch = { trade_id: tid || null, vendor_id: vs.length === 1 ? vs[0].id : null };
+    await supabase.from('entries').update(patch).eq('id', i.id);
+    setList(list.map((x) => (x.id === i.id ? { ...x, ...patch } : x)));
+  };
+  const setVendor = async (i, vid) => {
+    await supabase.from('entries').update({ vendor_id: vid || null }).eq('id', i.id);
+    setList(list.map((x) => (x.id === i.id ? { ...x, vendor_id: vid || null } : x)));
+  };
+  // 指派：工種＋廠商（工種有廠商才顯示第二個選單）
+  const assign = (i, wide) => {
+    const vs = vendorsOfTrade(cfg, i.trade_id);
+    return (
+      <div className={wide ? 'row' : 'stack'} style={{ gap: 6 }}>
+        <select aria-label="指派工種" className={`select sm ${wide ? 'grow' : ''}`} disabled={!canEdit} style={wide ? null : { width: 120 }} value={i.trade_id || ''} onChange={(e) => setTrade(i, e.target.value)}><option value="">未指派</option>{cfg.trades.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+        {vs.length > 0 && <select aria-label="指派廠商" className={`select sm ${wide ? 'grow' : ''}`} disabled={!canEdit} style={wide ? null : { width: 120 }} value={i.vendor_id || ''} onChange={(e) => setVendor(i, e.target.value)}><option value="">未指定廠商</option>{vs.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select>}
+      </div>
+    );
   };
   const addAfter = async (i, file) => {
     if (!file) return;
@@ -81,25 +100,33 @@ export default function Issues() {
   const base = (list || []).filter((i) =>
     (!fb || i.building_id === fb) &&
     (!ft || (ft === 'none' ? !i.trade_id : i.trade_id === ft)) &&
+    (!fv || (fv === 'none' ? !i.vendor_id : i.vendor_id === fv)) &&
     (!from || i.log_date >= from) && (!to || i.log_date <= to) &&
-    (!kw || issueSearchText(i, B, T).includes(kw.replace(/\s/g, '')) || issueSearchText(i, B, T).includes(kw)));
+    (!kw || issueSearchText(i, B, T, V).includes(kw.replace(/\s/g, '')) || issueSearchText(i, B, T, V).includes(kw)));
   const shown = base.filter((i) => filter === 'all' || (filter === 'active' ? i.issue_status !== 'done' : i.issue_status === filter));
   const count = (st) => base.filter((i) => (i.issue_status || 'open') === st).length;
-  const filtered = !!(fb || ft || from || to || kw);
+  const filtered = !!(fb || ft || fv || from || to || kw);
 
   return (
     <DeskPage sub="缺失追蹤" title="缺失追蹤" actions={<button className="btn sm primary" disabled={!list?.length} onClick={() => setPrintOpen(true)}>列印缺失單</button>}>
       {mobile && (
         <button className="btn sm" style={{ alignSelf: 'flex-start' }} aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
-          篩選{[ft, fb, from || to, kw].filter(Boolean).length ? `（${[ft, fb, from || to, kw].filter(Boolean).length} 個條件）` : ''} {showFilters ? '▴' : '▾'}
+          篩選{[ft, fv, fb, from || to, kw].filter(Boolean).length ? `（${[ft, fv, fb, from || to, kw].filter(Boolean).length} 個條件）` : ''} {showFilters ? '▴' : '▾'}
         </button>
       )}
       {(!mobile || showFilters) && <div className="card pad issue-filters">
         <label className="label">工種
-          <select className="select sm" value={ft} onChange={(e) => setQ({ t: e.target.value })}>
+          <select className="select sm" value={ft} onChange={(e) => setQ({ t: e.target.value, v: '' })}>
             <option value="">全部工種</option>{cfg.trades.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}<option value="none">未指派</option>
           </select>
         </label>
+        {ft && ft !== 'none' && vendorsOfTrade(cfg, ft).length > 0 && (
+          <label className="label">廠商
+            <select className="select sm" value={fv} onChange={(e) => setQ({ v: e.target.value })}>
+              <option value="">全部廠商</option>{vendorsOfTrade(cfg, ft).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}<option value="none">未指定廠商</option>
+            </select>
+          </label>
+        )}
         <label className="label">棟別
           <select className="select sm" value={fb} onChange={(e) => setQ({ b: e.target.value })}><option value="">全部棟別</option>{cfg.buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
         </label>
@@ -113,7 +140,7 @@ export default function Issues() {
         <label className="label grow">搜尋
           <input className="input sm" type="search" placeholder="戶號、內容，例如 C3-1、油漆" value={q} onChange={(e) => setQ({ q: e.target.value })} />
         </label>
-        {filtered && <button className="link small" style={{ alignSelf: 'flex-end', paddingBottom: 10 }} onClick={() => setQ({ t: '', b: '', from: '', to: '', q: '' })}>清除篩選</button>}
+        {filtered && <button className="link small" style={{ alignSelf: 'flex-end', paddingBottom: 10 }} onClick={() => setQ({ t: '', v: '', b: '', from: '', to: '', q: '' })}>清除篩選</button>}
       </div>}
       {err && <div className="error">{err}</div>}
       {note && <div className="banner" role="status">{note}</div>}
@@ -153,7 +180,7 @@ export default function Issues() {
                 {canEdit && (
                   <>
                     <div className="row">
-                      <select aria-label="指派工種" className="select sm grow" value={i.trade_id || ''} onChange={(e) => setTrade(i, e.target.value)}><option value="">未指派</option>{cfg.trades.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+                      <div className="grow">{assign(i, true)}</div>
                       <label className="btn sm dashed" style={{ position: 'relative', opacity: uploading === i.id ? 0.6 : 1 }}>{uploading === i.id ? '上傳中…' : '拍改善後照片'}
                         <input type="file" accept="image/*" disabled={uploading === i.id} style={{ position: 'absolute', inset: 0, opacity: 0 }} onChange={(e) => { addAfter(i, e.target.files?.[0]); e.target.value = ''; }} />
                       </label>
@@ -181,7 +208,7 @@ export default function Issues() {
                     <td className="muted">{fmtShort(i.log_date)}</td>
                     <td><b>{issueLoc(i, B)}</b></td>
                     <td>{i.content}</td>
-                    <td><select className="select sm" disabled={!canEdit} style={{ width: 110 }} value={i.trade_id || ''} onChange={(e) => setTrade(i, e.target.value)}><option value="">未指派</option>{cfg.trades.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></td>
+                    <td>{assign(i, false)}</td>
                     <td>
                       <div className="row">
                         {before.slice(0, 2).map((p) => <a key={p.id} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="改善前" style={{ width: 48, height: 36, objectFit: 'cover', borderRadius: 4 }} /></a>)}
@@ -210,12 +237,12 @@ export default function Issues() {
         <div className="tiny muted">上傳改善後照片不會自動改狀態，確認改好後請手動把狀態改成「已改善」。</div>
         {canEdit && <button className="link tiny muted" style={{ padding: 0 }} onClick={() => setImportOpen(true)}>從 Excel 匯入缺失</button>}
       </div>
-      {printOpen && <PrintDialog shown={shown} all={list || []} filtered={filtered || filter !== 'all'} summary={[ft && (ft === 'none' ? '未指派' : T[ft]?.name), fb && B[fb]?.name, (from || to) && `${from ? fmtShort(from) : '最早'}～${to ? fmtShort(to) : '今天'}`, kw && `含「${q.trim()}」`, { active: '未完成', done: '已改善', all: '' }[filter]].filter(Boolean).join('，')}
+      {printOpen && <PrintDialog shown={shown} all={list || []} filtered={filtered || filter !== 'all'} summary={[ft && (ft === 'none' ? '未指派' : T[ft]?.name), fv && (fv === 'none' ? '未指定廠商' : V[fv]?.name), fb && B[fb]?.name, (from || to) && `${from ? fmtShort(from) : '最早'}～${to ? fmtShort(to) : '今天'}`, kw && `含「${q.trim()}」`, { active: '未完成', done: '已改善', all: '' }[filter]].filter(Boolean).join('，')}
         onClose={() => setPrintOpen(false)} onGo={(opt) => {
           const n = new URLSearchParams(opt.scope === 'current' ? sp : {});
           if (opt.scope === 'current' && !n.get('s')) n.set('s', 'active');
           if (opt.scope === 'all') n.set('s', 'all');
-          n.set('split', opt.split ? '1' : '0'); n.set('photos', opt.photos ? '1' : '0');
+          n.set('split', opt.split); n.set('photos', opt.photos ? '1' : '0');
           nav(`/p/${pid}/issues/print?${n.toString()}`);
         }} />}
       {importOpen && <ImportIssues onClose={() => setImportOpen(false)} onDone={(n) => { setImportOpen(false); setNote(`已匯入 ${n} 筆缺失`); setQ({ s: '' }); load(); }} />}
@@ -226,7 +253,7 @@ export default function Issues() {
 // 列印選項：目前畫面或全部、是否依工種分頁、是否附照片
 function PrintDialog({ shown, all, filtered, summary, onClose, onGo }) {
   const [scope, setScope] = useState('current');
-  const [split, setSplit] = useState(true);
+  const [split, setSplit] = useState('trade');
   const [photos, setPhotos] = useState(false);
   return (
     <Modal title="列印缺失單" onClose={onClose} width={480} footer={<>
@@ -238,7 +265,13 @@ function PrintDialog({ shown, all, filtered, summary, onClose, onGo }) {
         <label className={`choice ${scope === 'current' ? 'on' : ''}`}><input type="radio" name="scope" checked={scope === 'current'} onChange={() => setScope('current')} /><span><b>目前畫面</b>　{shown.length} 筆<span className="tiny muted" style={{ display: 'block' }}>{filtered && summary ? summary : '目前沒有篩選條件'}</span></span></label>
         <label className={`choice ${scope === 'all' ? 'on' : ''}`}><input type="radio" name="scope" checked={scope === 'all'} onChange={() => setScope('all')} /><span><b>全部缺失</b>　{all.length} 筆<span className="tiny muted" style={{ display: 'block' }}>不管篩選條件，包含已改善的</span></span></label>
       </div>
-      <label className="cb" style={{ display: 'flex', gap: 10, alignItems: 'center' }}><input type="checkbox" checked={split} onChange={(e) => setSplit(e.target.checked)} style={{ width: 18, height: 18 }} />每個工種印一張（方便直接交給各廠商）</label>
+      <div className="stack" style={{ gap: 6 }}>
+        <div className="label">怎麼分張</div>
+        <div className="seg">
+          {[['trade', '每個工種一張'], ['vendor', '每家廠商一張'], ['none', '全部印在一起']].map(([k, l]) => <button key={k} className={split === k ? 'on' : ''} onClick={() => setSplit(k)}>{l}</button>)}
+        </div>
+        <div className="tiny muted">{{ trade: '給工種負責人：同一個工種的廠商印在同一張，表上有「廠商」欄', vendor: '給廠商：一家公司一張，沒指定廠商的會照工種另外印一張', none: '全部缺失印成一張清單，表上有工種和廠商欄' }[split]}</div>
+      </div>
       <label className="cb" style={{ display: 'flex', gap: 10, alignItems: 'center' }}><input type="checkbox" checked={photos} onChange={(e) => setPhotos(e.target.checked)} style={{ width: 18, height: 18 }} />附上缺失照片（張數會變多）</label>
     </Modal>
   );

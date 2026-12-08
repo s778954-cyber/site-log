@@ -6,6 +6,7 @@ import { fmtShort, today } from '../lib/dates';
 import { uuid } from '../lib/offline';
 import { buildingKey, parseIssueWorkbook } from '../lib/importIssues';
 import Modal from './Modal';
+import { vendorsOfTrade } from './VendorPicker';
 
 // 從 Excel 缺失單匯入：每個工作表＝一個工種，戶別「C3-1」拆成 C 棟、3F、1 號
 export default function ImportIssues({ onClose, onDone }) {
@@ -13,7 +14,7 @@ export default function ImportIssues({ onClose, onDone }) {
   const B = byId(cfg.buildings);
   const [parsed, setParsed] = useState(null);
   const [fileName, setFileName] = useState('');
-  const [map, setMap] = useState({});          // 工作表名稱 → 工種 id／'new'／'skip'
+  const [map, setMap] = useState({});          // 工作表名稱 → { t: 工種 id／'new'／'skip', v: 廠商 id／''／'new' }
   const [dateMode, setDateMode] = useState('sheet');
   const [fixedDate, setFixedDate] = useState(today());
   const [existing, setExisting] = useState([]);
@@ -21,6 +22,7 @@ export default function ImportIssues({ onClose, onDone }) {
 
   const byLetter = useMemo(() => Object.fromEntries(cfg.buildings.map((b) => [buildingKey(b.name), b])), [cfg.buildings]);
   const tradeByName = useMemo(() => Object.fromEntries(cfg.trades.map((t) => [t.name.replace(/\s/g, ''), t])), [cfg.trades]);
+  const vendorByName = useMemo(() => Object.fromEntries(cfg.vendors.filter((v) => v.trade_id).map((v) => [v.name.replace(/\s/g, ''), v])), [cfg.vendors]);
 
   const read = async (file) => {
     if (!file) return;
@@ -31,7 +33,13 @@ export default function ImportIssues({ onClose, onDone }) {
       const res = parseIssueWorkbook(sheets);
       if (!res.items.length) { setErr('這個檔案裡找不到缺失。檔案的表頭要有「戶別」和「缺失說明」兩欄。'); return; }
       const m = {};
-      [...new Set(res.items.map((i) => i.sheet))].forEach((sh) => { m[sh] = tradeByName[sh.replace(/\s/g, '')]?.id || 'new'; });
+      [...new Set(res.items.map((i) => i.sheet))].forEach((sh) => {
+        const k = sh.replace(/\s/g, '');
+        // 工作表名稱是工種 → 對到工種；是廠商名稱 → 對到那家廠商和它的工種；都不是 → 新增工種
+        if (tradeByName[k]) m[sh] = { t: tradeByName[k].id, v: '' };
+        else if (vendorByName[k]) m[sh] = { t: vendorByName[k].trade_id, v: vendorByName[k].id };
+        else m[sh] = { t: 'new', v: '' };
+      });
       setMap(m); setParsed(res);
       const { data } = await supabase.from('entries').select('building_id,floor,unit,content').eq('project_id', pid).eq('kind', 'issue');
       setExisting(data || []);
@@ -50,7 +58,7 @@ export default function ImportIssues({ onClose, onDone }) {
     });
   }, [parsed, existing, byLetter]);
   const sheets = parsed ? [...new Set(parsed.items.map((i) => i.sheet))] : [];
-  const ok = rows.filter((r) => r.state === 'ok' && map[r.sheet] !== 'skip');
+  const ok = rows.filter((r) => r.state === 'ok' && map[r.sheet]?.t !== 'skip');
   const nob = rows.filter((r) => r.state === 'nob');
   const dup = rows.filter((r) => r.state === 'dup');
   const outFloor = ok.filter((r) => r.outFloor);
@@ -59,19 +67,26 @@ export default function ImportIssues({ onClose, onDone }) {
   const run = async () => {
     setBusy(true); setErr('');
     try {
-      // 先建新的工種
-      const ids = { ...map };
-      const toCreate = sheets.filter((sh) => map[sh] === 'new' && ok.some((r) => r.sheet === sh));
-      if (toCreate.length) {
-        const base = cfg.trades.length;
-        const { data, error } = await supabase.from('trades').insert(toCreate.map((n, i) => ({ project_id: pid, name: n, sort: base + i }))).select();
+      // 先建新的工種，再建新的廠商
+      const tIds = {}; const vIds = {};
+      sheets.forEach((sh) => { tIds[sh] = map[sh].t; vIds[sh] = map[sh].v; });
+      const used = sheets.filter((sh) => ok.some((r) => r.sheet === sh));
+      const newT = used.filter((sh) => map[sh].t === 'new');
+      if (newT.length) {
+        const { data, error } = await supabase.from('trades').insert(newT.map((n, i) => ({ project_id: pid, name: n, sort: cfg.trades.length + i }))).select();
         if (error) throw error;
-        (data || []).forEach((t) => { ids[t.name] = t.id; });
+        newT.forEach((sh) => { tIds[sh] = (data || []).find((t) => t.name === sh)?.id || null; });
+      }
+      const newV = used.filter((sh) => map[sh].v === 'new' && tIds[sh]);
+      if (newV.length) {
+        const { data, error } = await supabase.from('vendors').insert(newV.map((n, i) => ({ project_id: pid, name: n, trade_id: tIds[n], sort: cfg.vendors.length + i }))).select();
+        if (error) throw error;
+        newV.forEach((sh) => { vIds[sh] = (data || []).find((v) => v.name === sh)?.id || ''; });
       }
       const now = Date.now();
       const out = ok.map((r, i) => ({
         id: uuid(), project_id: pid, kind: 'issue', log_date: dateMode === 'fixed' ? fixedDate : (r.date || fixedDate),
-        building_id: r.b.id, floor: r.floor, unit: r.unit, trade_id: ids[r.sheet] && ids[r.sheet] !== 'new' ? ids[r.sheet] : null, content: r.content,
+        building_id: r.b.id, floor: r.floor, unit: r.unit, trade_id: tIds[r.sheet] && tIds[r.sheet] !== 'new' ? tIds[r.sheet] : null, vendor_id: vIds[r.sheet] && vIds[r.sheet] !== 'new' ? vIds[r.sheet] : null, content: r.content,
         issue_status: 'open', created_at: new Date(now + i).toISOString()
       }));
       for (let i = 0; i < out.length; i += 200) {
@@ -107,18 +122,28 @@ export default function ImportIssues({ onClose, onDone }) {
           {outFloor.length > 0 && <div className="banner small">有 {outFloor.length} 筆的樓層超過案場設定的樓層（例如 {outFloor[0].raw}），還是會匯入，但進度表不會出現這些樓層。必要時到案場設定調整樓層數。</div>}
 
           <div className="stack" style={{ gap: 6 }}>
-            <div className="label">每個工作表要對到哪個工種</div>
+            <div className="label">每個工作表要對到哪個工種、哪家廠商</div>
+            <div className="tiny muted">工作表名稱是公司名的（例如正新），工種選它實際做的（例如矽利康），廠商選「新增廠商」。</div>
             <div className="import-map">
               {sheets.map((sh) => {
                 const n = rows.filter((r) => r.sheet === sh && r.state === 'ok').length;
                 return (
                   <div key={sh} className="row between" style={{ gap: 10 }}>
                     <span className="grow"><b>{sh}</b><span className="small muted">　{n} 筆</span></span>
-                    <select className="select sm" style={{ width: 190 }} value={map[sh]} onChange={(e) => setMap({ ...map, [sh]: e.target.value })}>
-                      <option value="new">新增工種「{sh}」</option>
-                      {cfg.trades.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                      <option value="skip">不匯入</option>
-                    </select>
+                    <span className="row" style={{ gap: 6 }}>
+                      <select aria-label={`${sh}的工種`} className="select sm" style={{ width: 160 }} value={map[sh].t} onChange={(e) => setMap({ ...map, [sh]: { t: e.target.value, v: '' } })}>
+                        <option value="new">新增工種「{sh}」</option>
+                        {cfg.trades.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                        <option value="skip">不匯入</option>
+                      </select>
+                      {map[sh].t !== 'skip' && (
+                        <select aria-label={`${sh}的廠商`} className="select sm" style={{ width: 160 }} value={map[sh].v} onChange={(e) => setMap({ ...map, [sh]: { ...map[sh], v: e.target.value } })}>
+                          <option value="">不指定廠商</option>
+                          {map[sh].t !== 'new' && vendorsOfTrade(cfg, map[sh].t).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+                          {map[sh].t !== 'new' && <option value="new">新增廠商「{sh}」</option>}
+                        </select>
+                      )}
+                    </span>
                   </div>
                 );
               })}

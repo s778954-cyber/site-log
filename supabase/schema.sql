@@ -436,3 +436,8 @@ grant select, insert, update, delete on table public.daily_log_revisions, public
 
 -- ---------- 缺失戶號（2026-12-08 新增）----------
 alter table public.entries add column if not exists unit text;
+
+-- ---------- 廠商掛在工種底下、記錄可以指定廠商（2026-12-08 新增）----------
+alter table public.vendors add column if not exists trade_id uuid references public.trades(id) on delete set null;
+alter table public.entries add column if not exists vendor_id uuid references public.vendors(id) on delete set null;
+create index if not exists idx_entries_vendor on public.entries(vendor_id);

@@ -30,7 +30,7 @@ export default function CopyYesterday({ date, onClose, onSaved }) {
     setBusy(true); setErr('');
     const now = Date.now();
     const out = rows.filter((r) => pick[r.id]).map((r, i) => ({
-      id: uuid(), project_id: pid, log_date: date, kind: 'work', building_id: r.building_id, floor: r.floor, trade_id: r.trade_id,
+      id: uuid(), project_id: pid, log_date: date, kind: 'work', building_id: r.building_id, floor: r.floor, trade_id: r.trade_id, vendor_id: r.vendor_id || null,
       headcount: r.headcount, content: r.content, moved_period: r.moved_period, moved_building_id: r.moved_building_id, moved_floor: r.moved_floor,
       created_at: new Date(now + i).toISOString()
     }));
@@ -55,7 +55,7 @@ export default function CopyYesterday({ date, onClose, onSaved }) {
               <label key={r.id} className="insp-row click" style={{ cursor: 'pointer' }}>
                 <input type="checkbox" checked={!!pick[r.id]} onChange={(e) => setPick({ ...pick, [r.id]: e.target.checked })} style={{ width: 18, height: 18 }} />
                 <span className="loc-cell" style={{ width: 90 }}><small>{B[r.building_id]?.name || ''}</small>{r.floor}</span>
-                <span className="grow">{T[r.trade_id]?.name || '—'} <b className="num">{r.headcount}</b> 人<span className="muted">　{r.content}</span></span>
+                <span className="grow">{T[r.trade_id]?.name || '—'}{r.vendor_id ? `（${cfg.vendors.find((v) => v.id === r.vendor_id)?.name || ''}）` : ''} <b className="num">{r.headcount}</b> 人<span className="muted">　{r.content}</span></span>
               </label>
             ))}
           </div>

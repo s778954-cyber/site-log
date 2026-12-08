@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { byId, useProject } from '../lib/data';
 import { fmtDate, fmtShort, fmtTime, toISO } from '../lib/dates';
-import { headcountByTrade, loadDay, sumObj } from '../lib/report';
+import { headcountByTrade, loadDay, sumObj, vendorBreakdown } from '../lib/report';
 import { supabase } from '../lib/supabase';
 import { listRevisions, ACTION_LABEL } from '../lib/revisions';
 import { RESULT } from '../components/InspectionsCard';
@@ -33,6 +33,7 @@ export default function DailyReport() {
   const issues = d.entries.filter((e) => e.kind === 'issue');
   // 鎖定的日報用確認當下的人數；還沒鎖定就照記錄加總＋手動修正
   const hc = d.log?.locked && d.log?.headcount && Object.keys(d.log.headcount).length ? d.log.headcount : { ...headcountByTrade(d.entries, cfg.trades), ...(d.log?.headcount_manual || {}) };
+  const vb = vendorBreakdown(d.entries, cfg.trades, cfg.vendors);
   const equipment = (Array.isArray(d.log?.equipment) ? d.log.equipment : []).filter((x) => x.count > 0);
   const lastRev = d.revs[d.revs.length - 1];
   const edits = d.revs.filter((r) => r.action === 'reconfirm').length;
@@ -68,10 +69,10 @@ export default function DailyReport() {
 
         <section>
           <h3>{no()}、出工人數（依工種）</h3>
-          <table className="t"><thead><tr><th style={{ width: 90 }}>工種</th><th style={{ width: 60 }}>人數</th><th>位置</th></tr></thead>
+          <table className="t"><thead><tr><th style={{ width: 90 }}>工種</th><th style={{ width: 60 }}>人數</th>{Object.keys(vb).length > 0 && <th>廠商</th>}<th>位置</th></tr></thead>
             <tbody>
-              {Object.entries(hc).filter(([, v]) => v).map(([k, v]) => <tr key={k}><td>{k}</td><td><b>{v}</b></td><td>{(where[k] || []).join('、')}</td></tr>)}
-              <tr><td><b>合計</b></td><td><b>{sumObj(hc)}</b></td><td></td></tr>
+              {Object.entries(hc).filter(([, v]) => v).map(([k, v]) => <tr key={k}><td>{k}</td><td><b>{v}</b></td>{Object.keys(vb).length > 0 && <td>{vb[k] || '—'}</td>}<td>{(where[k] || []).join('、')}</td></tr>)}
+              <tr><td><b>合計</b></td><td><b>{sumObj(hc)}</b></td>{Object.keys(vb).length > 0 && <td></td>}<td></td></tr>
             </tbody></table>
         </section>
 
@@ -79,7 +80,7 @@ export default function DailyReport() {
           <h3>{no()}、施工內容（依位置）</h3>
           <table className="t"><thead><tr><th style={{ width: 80 }}>棟別</th><th style={{ width: 110 }}>樓層</th><th style={{ width: 90 }}>工種</th><th>工作內容</th></tr></thead>
             <tbody>
-              {sorted.map((e) => <tr key={e.id}><td>{B[e.building_id]?.name}</td><td>{e.floor}{moved(e)}</td><td>{T[e.trade_id]?.name} {e.headcount}</td><td>{e.content}</td></tr>)}
+              {sorted.map((e) => <tr key={e.id}><td>{B[e.building_id]?.name}</td><td>{e.floor}{moved(e)}</td><td>{T[e.trade_id]?.name} {e.headcount}{e.vendor_id ? <div className="tiny muted">{V[e.vendor_id]?.name}</div> : null}</td><td>{e.content}</td></tr>)}
               {!sorted.length && <tr><td colSpan={4} className="muted">無</td></tr>}
             </tbody></table>
         </section>
