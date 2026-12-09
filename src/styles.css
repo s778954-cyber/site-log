@@ -322,3 +322,15 @@ table.t tr.issue td { background: var(--red-bg); }
 .tv-row { display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .tv-trade { width: 110px; flex-shrink: 0; }
 .tv-vendor { background: var(--soft); border-radius: 8px; padding: 4px 10px; font-size: 14px; }
+
+/* 缺失追蹤：改善前／改善後分成兩組，標題與顏色分開 */
+.pgroups { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pgroup { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper); min-width: 0; }
+.pgroup-h { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--muted); }
+.pgroup.before .pgroup-h { color: var(--red); }
+.pgroup.after { border-color: #BFE0CB; background: #F3FAF5; }
+.pgroup.after .pgroup-h { color: var(--green); }
+.pgroup.after .thumb { outline: 2px solid var(--green); }
+table.t th.after-col, table.t td.after-col { border-left: 2px solid var(--line); }
+table.t td .pgroup { background: transparent; border: none; padding: 0; }
+@media (max-width: 480px) { .pgroups { grid-template-columns: 1fr; } }

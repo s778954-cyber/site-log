@@ -79,20 +79,39 @@ export default function Issues() {
       </div>
     );
   };
-  const addAfter = async (i, file) => {
+  // 補傳照片：改善前（中途加入的案場、舊缺失也能補）或改善後
+  const addPhoto = async (i, file, isAfter) => {
     if (!file) return;
-    setUploading(i.id); setErr(''); setNote('');
+    const tag = isAfter ? '改善後' : '改善前';
+    setUploading(`${i.id}:${tag}`); setErr(''); setNote('');
     try {
-      const blob = await compressPhoto(file, `${B[i.building_id]?.name || ''} ${i.floor} 改善後`);
-      const id = uuid(); const d = today(); const path = `${pid}/${d}/${id}.jpg`;
+      const blob = await compressPhoto(file, `${B[i.building_id]?.name || ''} ${i.floor} ${tag}`);
+      const id = uuid(); const d = isAfter ? today() : (i.log_date || today()); const path = `${pid}/${d}/${id}.jpg`;
       const up = await supabase.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg' });
       if (up.error) throw up.error;
-      const ins = await supabase.from('photos').insert({ id, project_id: pid, entry_id: i.id, path, log_date: d, is_after: true, in_report: false });
+      const ins = await supabase.from('photos').insert({ id, project_id: pid, entry_id: i.id, path, log_date: d, is_after: isAfter, in_report: false });
       if (ins.error) throw ins.error;
-      setNote('已上傳改善後照片。確認改好了，再把狀態改成「已改善」');
+      setNote(isAfter ? '已上傳改善後照片。確認改好了，再把狀態改成「已改善」' : '已補上改善前照片');
       load();
     } catch (e) { setErr(e.message); }
     setUploading('');
+  };
+  // 一組照片：標題（改善前／改善後）＋縮圖＋新增按鈕，前後各一組，分開排
+  const photoGroup = (i, isAfter, list, max) => {
+    const tag = isAfter ? '改善後' : '改善前';
+    const busy = uploading === `${i.id}:${tag}`;
+    return (
+      <div className={`pgroup ${isAfter ? 'after' : 'before'}`}>
+        <div className="pgroup-h">{tag}</div>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          {(max ? list.slice(0, max) : list).map((p) => <a key={p.id} href={p.url} target="_blank" rel="noreferrer"><img className="thumb sm" src={p.url} alt={tag} /></a>)}
+          {canEdit && <label className="btn sm dashed" style={{ position: 'relative', opacity: busy ? 0.6 : 1 }}>{busy ? '上傳中…' : `＋${tag}照片`}
+            <input type="file" accept="image/*" disabled={!!uploading} style={{ position: 'absolute', inset: 0, opacity: 0 }} onChange={(e) => { addPhoto(i, e.target.files?.[0], isAfter); e.target.value = ''; }} />
+          </label>}
+          {!canEdit && !list.length && <span className="tiny muted">無</span>}
+        </div>
+      </div>
+    );
   };
 
   // 先套用工種、棟別、日期、關鍵字，再依狀態分頁
@@ -170,21 +189,13 @@ export default function Issues() {
                   </div>
                   <span className={`tag ${STATUS[st][1]}`}>{STATUS[st][0]}</span>
                 </div>
-                {(before.length > 0 || after.length > 0) && (
-                  <div className="hscroll">
-                    {before.map((p) => <a key={p.id} href={p.url} target="_blank" rel="noreferrer"><img className="thumb sm" src={p.url} alt="改善前" /></a>)}
-                    {after.length > 0 && <span className="muted">→</span>}
-                    {after.map((p) => <a key={p.id} href={p.url} target="_blank" rel="noreferrer"><img className="thumb sm" src={p.url} alt="改善後" style={{ outline: '2px solid var(--green)' }} /></a>)}
-                  </div>
-                )}
+                <div className="pgroups">
+                  {photoGroup(i, false, before)}
+                  {photoGroup(i, true, after)}
+                </div>
                 {canEdit && (
                   <>
-                    <div className="row">
-                      <div className="grow">{assign(i, true)}</div>
-                      <label className="btn sm dashed" style={{ position: 'relative', opacity: uploading === i.id ? 0.6 : 1 }}>{uploading === i.id ? '上傳中…' : '拍改善後照片'}
-                        <input type="file" accept="image/*" disabled={uploading === i.id} style={{ position: 'absolute', inset: 0, opacity: 0 }} onChange={(e) => { addAfter(i, e.target.files?.[0]); e.target.value = ''; }} />
-                      </label>
-                    </div>
+                    <div>{assign(i, true)}</div>
                     <div className="seg" role="group" aria-label="狀態">
                       {Object.entries(STATUS).map(([k, [l]]) => <button key={k} className={st === k ? 'on' : ''} onClick={() => setStatus(i, k)}>{l}</button>)}
                     </div>
@@ -197,8 +208,8 @@ export default function Issues() {
         </div>
       ) : (
         <div className="card table-wrap">
-          <table className="t" style={{ minWidth: 820 }}>
-            <thead><tr><th>發現日</th><th>位置</th><th>內容</th><th>指派</th><th>改善前／後</th><th>狀態</th></tr></thead>
+          <table className="t" style={{ minWidth: 980 }}>
+            <thead><tr><th>發現日</th><th>位置</th><th>內容</th><th>指派</th><th>改善前</th><th className="after-col">改善後</th><th>狀態</th></tr></thead>
             <tbody>
               {shown.map((i) => {
                 const ph = photos[i.id] || [];
@@ -209,16 +220,8 @@ export default function Issues() {
                     <td><b>{issueLoc(i, B)}</b></td>
                     <td>{i.content}</td>
                     <td>{assign(i, false)}</td>
-                    <td>
-                      <div className="row">
-                        {before.slice(0, 2).map((p) => <a key={p.id} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="改善前" style={{ width: 48, height: 36, objectFit: 'cover', borderRadius: 4 }} /></a>)}
-                        <span className="muted">→</span>
-                        {after.slice(0, 2).map((p) => <a key={p.id} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="改善後" style={{ width: 48, height: 36, objectFit: 'cover', borderRadius: 4, outline: '2px solid var(--green)' }} /></a>)}
-                        {canEdit && <label className="btn sm dashed" style={{ position: 'relative', opacity: uploading === i.id ? 0.6 : 1 }}>{uploading === i.id ? '上傳中…' : '改善後照片'}
-                          <input type="file" accept="image/*" disabled={uploading === i.id} style={{ position: 'absolute', inset: 0, opacity: 0 }} onChange={(e) => { addAfter(i, e.target.files?.[0]); e.target.value = ''; }} />
-                        </label>}
-                      </div>
-                    </td>
+                    <td>{photoGroup(i, false, before, 3)}</td>
+                    <td className="after-col">{photoGroup(i, true, after, 3)}</td>
                     <td>
                       <select className="select sm" disabled={!canEdit} style={{ width: 100 }} value={i.issue_status || 'open'} onChange={(e) => setStatus(i, e.target.value)}>
                         {Object.entries(STATUS).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}
@@ -228,13 +231,13 @@ export default function Issues() {
                   </tr>
                 );
               })}
-              {!shown.length && <tr><td colSpan={6} className="empty">沒有符合的缺失</td></tr>}
+              {!shown.length && <tr><td colSpan={7} className="empty">沒有符合的缺失</td></tr>}
             </tbody>
           </table>
         </div>
       )}
       <div className="row between wrap" style={{ gap: 8 }}>
-        <div className="tiny muted">上傳改善後照片不會自動改狀態，確認改好後請手動把狀態改成「已改善」。</div>
+        <div className="tiny muted">改善前、改善後照片都可以隨時補傳；上傳改善後照片不會自動改狀態，確認改好後請手動把狀態改成「已改善」。</div>
         {canEdit && <button className="link tiny muted" style={{ padding: 0 }} onClick={() => setImportOpen(true)}>從 Excel 匯入缺失</button>}
       </div>
       {printOpen && <PrintDialog shown={shown} all={list || []} filtered={filtered || filter !== 'all'} summary={[ft && (ft === 'none' ? '未指派' : T[ft]?.name), fv && (fv === 'none' ? '未指定廠商' : V[fv]?.name), fb && B[fb]?.name, (from || to) && `${from ? fmtShort(from) : '最早'}～${to ? fmtShort(to) : '今天'}`, kw && `含「${q.trim()}」`, { active: '未完成', done: '已改善', all: '' }[filter]].filter(Boolean).join('，')}
