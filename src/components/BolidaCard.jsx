@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { saveLog } from '../lib/report';
 
-// 每日保力達：只有一顆 ＋1，旁邊顯示今天累計幾瓶。存在當天的 daily_logs.bolida
+// 每日保力達：＋1／−1（最少 0），左邊顯示今天累計幾瓶。存在當天的 daily_logs.bolida
 export default function BolidaCard({ pid, date, disabled }) {
   const [n, setN] = useState(null);
   const [err, setErr] = useState('');
@@ -16,9 +16,10 @@ export default function BolidaCard({ pid, date, disabled }) {
     return () => { alive = false; };
   }, [pid, date]);
 
-  const add = async () => {
+  const add = async (d) => {
     if (n === null) return;
-    const prev = n; const next = prev + 1;
+    const prev = n; const next = Math.max(0, prev + d);
+    if (next === prev) return;
     setN(next); setErr('');
     const my = ++seq.current;
     try { await saveLog(pid, date, { bolida: next }); }
@@ -32,7 +33,12 @@ export default function BolidaCard({ pid, date, disabled }) {
           <div className="title" style={{ fontSize: 16 }}>今日保力達</div>
           <div><span className="num" style={{ fontSize: 30, fontWeight: 700 }}>{n ?? '—'}</span> <span className="small muted">瓶</span></div>
         </div>
-        {!disabled && <button className="btn primary" style={{ width: 88, height: 52, fontSize: 20, fontWeight: 700 }} disabled={n === null} onClick={add}>＋1</button>}
+        {!disabled && (
+          <div className="row" style={{ gap: 8 }}>
+            <button className="btn" style={{ width: 64, height: 52, fontSize: 20, fontWeight: 700 }} aria-label="減少一瓶" disabled={n === null || n <= 0} onClick={() => add(-1)}>−1</button>
+            <button className="btn primary" style={{ width: 88, height: 52, fontSize: 20, fontWeight: 700 }} aria-label="增加一瓶" disabled={n === null} onClick={() => add(1)}>＋1</button>
+          </div>
+        )}
       </div>
       {err && <div className="error">{err}</div>}
     </section>
