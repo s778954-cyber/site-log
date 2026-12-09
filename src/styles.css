@@ -347,3 +347,7 @@ input[type="file"][style*="absolute"], .tool input, .photo-add input { width: 10
 label.btn { overflow: hidden; }
 /* 小輸入框字太小時 iPhone 點下去會自動放大畫面，手機上統一用 16px */
 @media (max-width: 899px) { .input.sm, .select.sm { font-size: 16px; } }
+
+/* 很長、中間沒有空白的字串（例如一長串數字）也要換行，不撐出表格或卡片 */
+body { overflow-wrap: break-word; }
+table.t td { overflow-wrap: anywhere; }
