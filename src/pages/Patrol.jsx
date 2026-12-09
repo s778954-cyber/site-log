@@ -136,7 +136,7 @@ export default function Patrol() {
       {!canEdit && <div className="small muted">你的權限是「只能看」</div>}
       {msg && <div className="error">{msg}</div>}
 
-      <BolidaCard pid={pid} date={date} disabled={!editable} compact />
+      <BolidaCard pid={pid} date={date} disabled={!editable} />
 
       <div className="bld-tabs" role="tablist" aria-label="棟別">
         {cfg.buildings.map((b) => (

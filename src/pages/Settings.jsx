@@ -117,8 +117,8 @@ function TradesVendors({ canEdit }) {
                 ) : <span key={v.id} className="tv-vendor">{v.name}</span>)}
                 {!vs.length && !editing && <span className="tiny muted">沒有設定廠商</span>}
                 {canEdit && !editing && (adding === t.id ? (
-                  <span className="row" style={{ gap: 4 }}>
-                    <input className="input sm" style={{ width: 150 }} autoFocus placeholder="廠商名稱" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addVendor(t.id); if (e.key === 'Escape') setAdding(''); }} />
+                  <span className="row" style={{ gap: 4, flex: '1 1 240px', minWidth: 0 }}>
+                    <input className="input sm" style={{ flex: 1, minWidth: 0 }} autoFocus placeholder="廠商名稱" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addVendor(t.id); if (e.key === 'Escape') setAdding(''); }} />
                     <button className="btn sm primary" onClick={() => addVendor(t.id)}>新增</button>
                     <button className="btn sm" onClick={() => { setAdding(''); setName(''); }}>完成</button>
                   </span>
@@ -490,8 +490,8 @@ export default function Settings() {
     <DeskPage sub="案場設定" title={p.name}>
       <section className="card pad" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
         <label className="label">案場名稱<input className="input" disabled={!canEdit} defaultValue={p.name} onBlur={(e) => e.target.value && e.target.value !== p.name && save({ name: e.target.value })} /></label>
-        <label className="label">開工日<input className="input" type="date" disabled={!canEdit} defaultValue={p.start_date || ''} onBlur={(e) => save({ start_date: e.target.value || null })} /></label>
-        <label className="label">預計完工日<input className="input" type="date" disabled={!canEdit} defaultValue={p.end_date || ''} onBlur={(e) => save({ end_date: e.target.value || null })} /></label>
+        <label className="label">開工日<input className="input" type="date" disabled={!canEdit} defaultValue={p.start_date || ''} onChange={(e) => save({ start_date: e.target.value || null })} /></label>
+        <label className="label">預計完工日<input className="input" type="date" disabled={!canEdit} defaultValue={p.end_date || ''} onChange={(e) => save({ end_date: e.target.value || null })} /></label>
       </section>
       <div className="pair">
         <CompanyCard canEdit={canEdit} save={save} />

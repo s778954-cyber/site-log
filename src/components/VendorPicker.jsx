@@ -27,18 +27,18 @@ export default function VendorPicker({ trade, value, onChange, chips = false }) 
   if (!trade) return null;
 
   const addUi = adding ? (
-    <span className="row" style={{ gap: 6 }}>
-      <input className="input sm" style={{ width: 150 }} autoFocus placeholder="廠商名稱" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') add(); if (e.key === 'Escape') setAdding(false); }} />
+    <span className="row" style={{ gap: 6, flex: '1 1 220px', minWidth: 0 }}>
+      <input className="input sm" style={{ flex: 1, minWidth: 0 }} autoFocus placeholder="廠商名稱" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') add(); if (e.key === 'Escape') setAdding(false); }} />
       <button className="btn sm primary" onClick={add}>新增</button>
       <button className="btn sm" onClick={() => setAdding(false)}>取消</button>
     </span>
   ) : <button className="link small" style={{ padding: '2px 0' }} onClick={() => setAdding(true)}>＋ 新增廠商</button>;
 
-  if (list.length === 0) return cfg.role === 'viewer' ? null : <div className="row small muted" style={{ gap: 8 }}>這個工種還沒有廠商{addUi}</div>;
-  if (list.length === 1) return <div className="row small" style={{ gap: 8 }}><span className="muted">廠商</span><b>{list[0].name}</b>{cfg.role !== 'viewer' && addUi}</div>;
+  if (list.length === 0) return cfg.role === 'viewer' ? null : <div className="row wrap small muted" style={{ gap: 8 }}>這個工種還沒有廠商{addUi}</div>;
+  if (list.length === 1) return <div className="row wrap small" style={{ gap: 8 }}><span className="muted">廠商</span><b>{list[0].name}</b>{cfg.role !== 'viewer' && addUi}</div>;
   return (
     <div className="stack" style={{ gap: 6 }}>
-      <div className="row between"><span className="label" style={{ flexDirection: 'row' }}>廠商</span>{cfg.role !== 'viewer' && addUi}</div>
+      <div className="row between wrap"><span className="label" style={{ flexDirection: 'row' }}>廠商</span>{cfg.role !== 'viewer' && addUi}</div>
       {chips ? (
         <div className="hscroll" role="group" aria-label="廠商">
           {list.map((v) => <button key={v.id} className={`chip big ${value === v.id ? 'on' : ''}`} onClick={() => onChange(value === v.id ? '' : v.id)}>{v.name}</button>)}

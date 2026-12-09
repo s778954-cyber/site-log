@@ -334,3 +334,16 @@ table.t tr.issue td { background: var(--red-bg); }
 table.t th.after-col, table.t td.after-col { border-left: 2px solid var(--line); }
 table.t td .pgroup { background: transparent; border: none; padding: 0; }
 @media (max-width: 480px) { .pgroups { grid-template-columns: 1fr; } }
+
+/* ---------- iPhone Safari 相容修正 ---------- */
+/* 日期欄位：Safari 有自己的最小寬度，會撐出格子；改成跟一般輸入框一樣靠左、不超出 */
+input[type="date"], input[type="time"], input[type="month"] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; }
+.input[type="date"], .input[type="time"], .input[type="month"] { display: block; }
+input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
+/* 疊在按鈕上、看不見的日期與檔案欄位：撐滿按鈕本身，不跑到外面 */
+.daybar .d { overflow: hidden; }
+input[type="file"] { max-width: 100%; }
+input[type="file"][style*="absolute"], .tool input, .photo-add input { width: 100%; height: 100%; }
+label.btn { overflow: hidden; }
+/* 小輸入框字太小時 iPhone 點下去會自動放大畫面，手機上統一用 16px */
+@media (max-width: 899px) { .input.sm, .select.sm { font-size: 16px; } }

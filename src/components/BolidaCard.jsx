@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { saveLog } from '../lib/report';
 
-// 每日保力達：點 ＋1、＋2 累加，按錯可以 −1。直接存在當天的 daily_logs.bolida
-export default function BolidaCard({ pid, date, disabled, compact }) {
+// 每日保力達：只有一顆 ＋1，旁邊顯示今天累計幾瓶。存在當天的 daily_logs.bolida
+export default function BolidaCard({ pid, date, disabled }) {
   const [n, setN] = useState(null);
   const [err, setErr] = useState('');
   const seq = useRef(0);
@@ -16,30 +16,24 @@ export default function BolidaCard({ pid, date, disabled, compact }) {
     return () => { alive = false; };
   }, [pid, date]);
 
-  const add = async (d) => {
+  const add = async () => {
     if (n === null) return;
-    const prev = n; const next = Math.max(0, prev + d);
-    if (next === prev) return;
+    const prev = n; const next = prev + 1;
     setN(next); setErr('');
     const my = ++seq.current;
     try { await saveLog(pid, date, { bolida: next }); }
     catch (e) { if (my === seq.current) { setN(prev); setErr(e.message); } }
   };
 
-  const btn = { width: compact ? 56 : 64, height: 44, fontSize: 18, fontWeight: 700 };
   return (
-    <section className="card pad stack" style={{ gap: 10 }}>
+    <section className="card pad stack" style={{ gap: 8 }}>
       <div className="row between">
-        <div className="title" style={{ fontSize: 16 }}>今日保力達</div>
-        <div><span className="num" style={{ fontSize: 30, fontWeight: 700 }}>{n ?? '—'}</span> <span className="small muted">瓶</span></div>
-      </div>
-      {!disabled && (
-        <div className="row" style={{ gap: 8 }}>
-          <button className="btn" style={btn} aria-label="減少一瓶" disabled={n === null || n <= 0} onClick={() => add(-1)}>−1</button>
-          <button className="btn primary grow" style={{ height: 44, fontSize: 18, fontWeight: 700 }} disabled={n === null} onClick={() => add(1)}>＋1</button>
-          <button className="btn primary grow" style={{ height: 44, fontSize: 18, fontWeight: 700 }} disabled={n === null} onClick={() => add(2)}>＋2</button>
+        <div>
+          <div className="title" style={{ fontSize: 16 }}>今日保力達</div>
+          <div><span className="num" style={{ fontSize: 30, fontWeight: 700 }}>{n ?? '—'}</span> <span className="small muted">瓶</span></div>
         </div>
-      )}
+        {!disabled && <button className="btn primary" style={{ width: 88, height: 52, fontSize: 20, fontWeight: 700 }} disabled={n === null} onClick={add}>＋1</button>}
+      </div>
       {err && <div className="error">{err}</div>}
     </section>
   );
