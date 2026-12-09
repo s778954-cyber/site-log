@@ -355,3 +355,9 @@ table.t td { overflow-wrap: anywhere; }
 /* 長文字（例如很長的缺失說明、沒有空格的英數字）：一律在格子內自動換行，不撐破表格 */
 table.t td, .entry .grow, .pgroup, .card .bold, .report, .insp-row { overflow-wrap: anywhere; }
 .issue-table td.desc, td.desc { white-space: pre-wrap; }
+
+/* 列印：紙張邊界設 0，瀏覽器就不會在頁首頁尾印網址、日期、頁碼；白邊改由內容自己留，跨頁時每頁都留 */
+@media print {
+  @page { size: A4; margin: 0; }
+  .report, .print-only { padding: 12mm 12mm !important; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+}
