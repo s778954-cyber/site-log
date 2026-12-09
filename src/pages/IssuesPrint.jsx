@@ -96,7 +96,7 @@ export default function IssuesPrint() {
                 <tr key={i.id}>
                   <td className="num">{n + 1}</td>
                   <td><b>{issueLoc(i, B)}</b></td>
-                  <td>{i.content}</td>
+                  <td className="desc">{i.content}</td>
                   {g.showTrade && <td>{T[i.trade_id]?.name || '未指派'}{i.vendor_id && V[i.vendor_id] ? <div className="tiny muted">{V[i.vendor_id].name}</div> : null}</td>}
                   {g.showVendor && <td>{V[i.vendor_id]?.name || '—'}</td>}
                   <td style={{ whiteSpace: 'nowrap' }}>{fmtShort(i.log_date)}</td>

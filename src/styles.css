@@ -351,3 +351,7 @@ label.btn { overflow: hidden; }
 /* 很長、中間沒有空白的字串（例如一長串數字）也要換行，不撐出表格或卡片 */
 body { overflow-wrap: break-word; }
 table.t td { overflow-wrap: anywhere; }
+
+/* 長文字（例如很長的缺失說明、沒有空格的英數字）：一律在格子內自動換行，不撐破表格 */
+table.t td, .entry .grow, .pgroup, .card .bold, .report, .insp-row { overflow-wrap: anywhere; }
+.issue-table td.desc, td.desc { white-space: pre-wrap; }

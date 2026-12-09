@@ -218,7 +218,7 @@ export default function Issues() {
                   <tr key={i.id}>
                     <td className="muted">{fmtShort(i.log_date)}</td>
                     <td><b>{issueLoc(i, B)}</b></td>
-                    <td>{i.content}</td>
+                    <td className="desc">{i.content}</td>
                     <td>{assign(i, false)}</td>
                     <td>{photoGroup(i, false, before, 3)}</td>
                     <td className="after-col">{photoGroup(i, true, after, 3)}</td>
