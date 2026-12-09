@@ -25,8 +25,16 @@ export async function loadDay(pid, date) {
   ]);
   const photos = p.data || [];
   const urls = await signedUrls(photos.map((x) => x.path));
+  // 照片屬於「其他天」的記錄（例如匯入的舊缺失，今天才補改善前／後照片），另外抓回來對名稱
+  const dayIds = new Set((e.data || []).map((x) => x.id));
+  const otherIds = [...new Set(photos.map((x) => x.entry_id).filter((id) => id && !dayIds.has(id)))];
+  let refs = [];
+  if (otherIds.length) {
+    const r = await supabase.from('entries').select('*').in('id', otherIds);
+    refs = r.data || [];
+  }
   return {
-    entries: e.data || [], log: l.data || null, ins: m.data || [], uses: u.data || [],
+    entries: e.data || [], refs, log: l.data || null, ins: m.data || [], uses: u.data || [],
     photos: photos.map((x) => ({ ...x, url: urls[x.path] })),
     error: e.error?.message || l.error?.message || ''
   };
@@ -129,4 +137,10 @@ export function vendorBreakdown(entries, trades, vendors) {
     out[t] = Object.entries(obj).sort((a, b) => (a[0] === '未指定') - (b[0] === '未指定') || b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join('、');
   });
   return out;
+}
+
+// 找照片對應的記錄：先找當天的，再找其他天的（舊缺失補拍）
+export function photoEntry(day, p) {
+  if (!p.entry_id) return null;
+  return day.entries.find((x) => x.id === p.entry_id) || (day.refs || []).find((x) => x.id === p.entry_id) || null;
 }

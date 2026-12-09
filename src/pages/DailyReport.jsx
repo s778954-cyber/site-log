@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { byId, useProject } from '../lib/data';
 import { fmtDate, fmtShort, fmtTime, toISO } from '../lib/dates';
-import { headcountByTrade, loadDay, sumObj, vendorBreakdown } from '../lib/report';
+import { headcountByTrade, loadDay, photoEntry, sumObj, vendorBreakdown } from '../lib/report';
 import { supabase } from '../lib/supabase';
 import { listRevisions, ACTION_LABEL } from '../lib/revisions';
 import { RESULT } from '../components/InspectionsCard';
@@ -148,14 +148,14 @@ export default function DailyReport() {
             <h3>施工照片</h3>
             <div className="r-photos">
               {photos.map((p) => {
-                const e = d.entries.find((x) => x.id === p.entry_id);
+                const e = photoEntry(d, p);
                 const after = e?.kind === 'issue' && p.is_after;
                 const statusNow = e?.issue_status === 'done' ? '已改善' : e?.issue_status === 'fixing' ? '改善中' : '未處理';
                 return (
                   <figure key={p.id} style={{ margin: 0 }}>
                     <img src={p.url} alt="" />
                     <figcaption className="tiny" style={{ color: e?.kind === 'issue' ? 'var(--red)' : 'var(--muted)', marginTop: 4 }}>
-                      {e ? `${loc(e)}｜${e.kind === 'issue' ? '缺失 ' : (T[e.trade_id]?.name || '') + ' '}${e.content || ''}` : ''}
+                      {e ? `${loc(e)}${e.unit ? `-${e.unit}` : ''}${e.log_date !== date ? `（${fmtShort(e.log_date)} 發現）` : ''}｜${e.kind === 'issue' ? '缺失 ' : (T[e.trade_id]?.name || '') + ' '}${e.content || ''}` : ''}
                       {after && <span style={{ color: '#166534', fontWeight: 700 }}>（改善後{statusNow === '已改善' ? '，已改善' : ''}）</span>}
                     </figcaption>
                   </figure>

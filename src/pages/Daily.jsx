@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { byId, useProject } from '../lib/data';
 import { addDays, fmtDate, fmtShort, fmtTime, toISO, today } from '../lib/dates';
-import { headcountByTrade, loadDay, progressStats, saveLog, sumObj, vendorBreakdown } from '../lib/report';
+import { headcountByTrade, loadDay, photoEntry, progressStats, saveLog, sumObj, vendorBreakdown } from '../lib/report';
 import { DeskPage, PendingBanner, useIsMobile } from '../components/Shell';
 import DeskRecordPanel from '../components/DeskRecordPanel';
 import EquipmentCard from '../components/EquipmentCard';
@@ -232,8 +232,9 @@ export default function Daily() {
                 {!day.photos.length && <div className="muted small">沒有照片</div>}
                 <div className="photo-grid">
                   {day.photos.map((p) => {
-                    const e = day.entries.find((x) => x.id === p.entry_id);
-                    const cap = e ? `${locLabel(e)} ${e.kind === 'issue' ? (p.is_after ? '改善後' : '缺失') : T[e.trade_id]?.name || ''}` : '送貨單';
+                    const e = photoEntry(day, p);
+                    const old = e && e.log_date !== date ? `（${fmtShort(e.log_date)} 的缺失）` : '';
+                    const cap = e ? `${locLabel(e)} ${e.kind === 'issue' ? (p.is_after ? '改善後' : '改善前') : T[e.trade_id]?.name || ''}${old}` : p.material_in_id ? '送貨單' : '未分類照片';
                     return (
                       <figure key={p.id} onClick={() => !locked && togglePhoto(p)} style={{ cursor: 'pointer' }}>
                         <img src={p.url} alt={cap} className={p.in_report ? 'picked' : 'off'} />
