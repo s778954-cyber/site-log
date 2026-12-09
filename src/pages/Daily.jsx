@@ -9,6 +9,7 @@ import DeskRecordPanel from '../components/DeskRecordPanel';
 import EquipmentCard from '../components/EquipmentCard';
 import InspectionsCard from '../components/InspectionsCard';
 import CopyYesterday from '../components/CopyYesterday';
+import BolidaCard from '../components/BolidaCard';
 import { ACTION_LABEL, diffSnapshot, listRevisions, logRevision, makeSnapshot } from '../lib/revisions';
 import { fetchWeather } from '../lib/weather';
 import { fmtQty } from '../lib/units';
@@ -262,6 +263,8 @@ export default function Daily() {
             </div>
 
             <aside className="side">
+              <BolidaCard pid={pid} date={date} disabled={locked || isFuture || cfg.role === 'viewer'} />
+
               <div className="card pad stack" style={{ gap: 10 }}>
                 <div className="row between"><div className="title" style={{ fontSize: 16 }}>天氣</div>{!locked && !isFuture && <button className="link small" style={{ padding: 0 }} disabled={wxBusy} onClick={() => autoWeather(false)}>{wxBusy ? '抓取中…' : '自動帶入'}</button>}</div>
                 <div className="row">

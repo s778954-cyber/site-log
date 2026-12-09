@@ -103,6 +103,13 @@ export default function DailyReport() {
           </section>
         )}
 
+        {d.log?.bolida > 0 && (
+          <section>
+            <h3>{no()}、保力達</h3>
+            <div>今日共 <b>{d.log.bolida}</b> 瓶</div>
+          </section>
+        )}
+
         {d.insp.length > 0 && (
           <section>
             <h3>{no()}、查驗／試驗</h3>

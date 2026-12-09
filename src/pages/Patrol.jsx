@@ -8,6 +8,7 @@ import { saveLog } from '../lib/report';
 import { logRevision } from '../lib/revisions';
 import { onPendingChange, pendingRows } from '../lib/offline';
 import { MobileShell, PendingBanner } from '../components/Shell';
+import BolidaCard from '../components/BolidaCard';
 
 export function usePosition(pid, buildings) {
   const key = `pos:${pid}`;
@@ -134,6 +135,8 @@ export default function Patrol() {
       )}
       {!canEdit && <div className="small muted">你的權限是「只能看」</div>}
       {msg && <div className="error">{msg}</div>}
+
+      <BolidaCard pid={pid} date={date} disabled={!editable} compact />
 
       <div className="bld-tabs" role="tablist" aria-label="棟別">
         {cfg.buildings.map((b) => (
