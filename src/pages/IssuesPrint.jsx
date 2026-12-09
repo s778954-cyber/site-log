@@ -84,12 +84,12 @@ export default function IssuesPrint() {
           <ReportHead title={`${g.title} 缺失單`} right={<>{g.sub && <><b style={{ color: 'var(--ink)' }}>{g.sub}</b><br /></>}{scope}，{range}{extra ? `，${extra}` : ''}<br />列印日期 {fmtShort(today())}</>} />
           <table className="t issue-table">
             <thead><tr>
-              <th style={{ width: 44 }}>項次</th><th style={{ width: 110 }}>戶別／位置</th><th>缺失說明</th>
-              {g.showTrade && <th style={{ width: 100 }}>工種／廠商</th>}
-              {g.showVendor && <th style={{ width: 100 }}>廠商</th>}
-              <th style={{ width: 92 }}>發現日</th><th style={{ width: 62 }}>狀態</th>
-              {withPhotos && <th style={{ width: 150 }}>照片</th>}
-              <th style={{ width: 70 }}>複驗</th>
+              <th style={{ width: 36 }}>項次</th><th style={{ width: 88 }}>戶別／位置</th><th>缺失說明</th>
+              {g.showTrade && <th style={{ width: 84 }}>工種／廠商</th>}
+              {g.showVendor && <th style={{ width: 84 }}>廠商</th>}
+              <th style={{ width: 78 }}>發現日</th><th style={{ width: 54 }}>狀態</th>
+              {withPhotos && <th style={{ width: 86 }}>照片</th>}
+              <th style={{ width: 56 }}>複驗</th>
             </tr></thead>
             <tbody>
               {g.items.map((i, n) => (
@@ -101,7 +101,7 @@ export default function IssuesPrint() {
                   {g.showVendor && <td>{V[i.vendor_id]?.name || '—'}</td>}
                   <td style={{ whiteSpace: 'nowrap' }}>{fmtShort(i.log_date)}</td>
                   <td style={{ color: i.issue_status === 'done' ? '#166534' : i.issue_status === 'fixing' ? 'var(--yellow-ink)' : 'var(--red)', fontWeight: 500 }}>{STATUS[i.issue_status || 'open']}</td>
-                  {withPhotos && <td>{(photos[i.id] || []).slice(0, 2).map((p) => <img key={p.id} src={p.url} alt={p.is_after ? '改善後' : '缺失'} style={{ width: 66, height: 50, objectFit: 'cover', borderRadius: 4, marginRight: 4, outline: p.is_after ? '2px solid #166534' : 'none' }} />)}</td>}
+                  {withPhotos && <td>{(photos[i.id] || []).slice(0, 2).map((p) => <img key={p.id} src={p.url} alt={p.is_after ? '改善後' : '缺失'} style={{ display: 'block', width: 66, height: 50, objectFit: 'cover', borderRadius: 4, margin: '2px 0', outline: p.is_after ? '2px solid #166534' : 'none' }} />)}</td>}
                   <td />
                 </tr>
               ))}

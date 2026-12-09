@@ -361,3 +361,9 @@ table.t td, .entry .grow, .pgroup, .card .bold, .report, .insp-row { overflow-wr
   @page { size: A4; margin: 0; }
   .report, .print-only { padding: 12mm 12mm !important; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 }
+
+/* 缺失單：固定欄寬，剩下的寬度全部給「缺失說明」，說明再長也只會往下換行 */
+table.issue-table { table-layout: fixed; width: 100%; }
+.report table.issue-table td, .report table.issue-table th { padding: 7px 6px; }
+table.issue-table td:nth-last-child(-n+3) { white-space: nowrap; }
+@media (max-width: 899px) { .report table.issue-table { min-width: 640px; } }
