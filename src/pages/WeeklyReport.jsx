@@ -1,3 +1,4 @@
+import { equipLabel } from '../components/EquipmentCard';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { signedUrls, supabase } from '../lib/supabase';
@@ -68,7 +69,7 @@ export default function WeeklyReport() {
   const no = () => NUMS[secNo++];
   const weekVb = vendorBreakdown(w.entries.filter((e) => e.log_date >= start && e.log_date <= end), cfg.trades, cfg.vendors);
   const equip = {};
-  w.logs.forEach((l) => (Array.isArray(l.equipment) ? l.equipment : []).forEach((x) => { equip[x.name] = (equip[x.name] || 0) + (Number(x.count) || 0); }));
+  w.logs.forEach((l) => (Array.isArray(l.equipment) ? l.equipment : []).forEach((x) => { const k = equipLabel(x); equip[k] = (equip[k] || 0) + (Number(x.count) || 0); }));
   const equipList = Object.entries(equip).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
   // 本週最後一份日報的「明日待辦」也放進下週重點
   const lastTodo = [...w.logs].sort((a, b) => b.log_date.localeCompare(a.log_date)).find((l) => l.todo?.trim())?.todo || '';

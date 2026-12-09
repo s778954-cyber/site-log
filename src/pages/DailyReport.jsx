@@ -6,6 +6,7 @@ import { headcountByTrade, loadDay, photoEntry, sumObj, vendorBreakdown } from '
 import { supabase } from '../lib/supabase';
 import { listRevisions, ACTION_LABEL } from '../lib/revisions';
 import { RESULT } from '../components/InspectionsCard';
+import { equipLabel } from '../components/EquipmentCard';
 import ReportHead from '../components/ReportHead';
 import WordButton from '../components/WordButton';
 import { fmtQty } from '../lib/units';
@@ -99,7 +100,7 @@ export default function DailyReport() {
         {equipment.length > 0 && (
           <section>
             <h3>{no()}、機具</h3>
-            <div>{equipment.map((x) => `${x.name} ${x.count} 台${x.note ? `（${x.note}）` : ''}`).join('、')}</div>
+            <div>{equipment.map((x) => `${equipLabel(x)} ${x.count} 台${x.note ? `（${x.note}）` : ''}`).join('、')}</div>
           </section>
         )}
 
